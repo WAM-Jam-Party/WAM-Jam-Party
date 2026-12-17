@@ -24,6 +24,8 @@ Both servers must run for the client to work: the client calls the API through t
 so `npm run all` is the usual way to start.
 
 ### Documentation
+Aya : [première stage dans le catalogue et commandes de test](STAGES_AYA.md), [preuves de recette PC](validation/stages-aya/README.md), [suite : concert complet et console locale](INTEGRATION_CONCERT_COMPLET_SPEC.md).
+
 A contributor walkthrough of the codebase lives in [`docs/`](docs/README.md):
 how the app boots, what every class does, the four wire protocols
 (audio / MIDI / automation / sync), how multiplayer sync works, and

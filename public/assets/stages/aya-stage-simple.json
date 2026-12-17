@@ -1,0 +1,30 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Scène simple · intégration WAM",
+  "thumbnail": "assets/stages/aya-stage-simple.png",
+  "include": {
+    "stage": true,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "wood",
+    "objects": [],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "stage",
+  "origin": [
+    0,
+    0,
+    10
+  ]
+}

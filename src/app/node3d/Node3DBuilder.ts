@@ -52,6 +52,8 @@ import { PlaqueN3DFactory } from "../../node3d/subs/PlaqueN3D.ts";
 import { RandomizerN3DFactory } from "../../node3d/subs/RandomizerN3D.ts";
 import { TimerN3DFactory } from "../../node3d/subs/TimerN3D.ts";
 import { ChestN3DFactory } from "../../node3d/subs/chest/ChestN3D.ts";
+import { STAGE_CATALOG, stageAssetUrl } from "../../stages/catalog.ts";
+import { createStageFactory } from "../../stages/createStageFactory.ts";
 
 export type Node3DConfig = { name: string, wam3d: WAMGuiInitCode }
 
@@ -83,6 +85,7 @@ export class Node3DBuilder {
         "hyperkeyboard", "drumplatekit", "automation_controller", "the_cube", "harp", "large_harp", "voice", "gaze", "sequencer12", "sequencer16", "audio_plaque", "superformula", "superformula3d", "fluid_field", "rain_plinko", "ai_composer", "ai_composer_improv", "ai_composer_drums", "ai_composer_basic", "ai_composer_vae",
         "plaque", "randomizer", "chest", "timer",
         "midinetwork", "automationnetwork",
+        ...STAGE_CATALOG.map(entry => entry.kind),
         ...Object.keys(examples).map(k => `wam3d-${k}`),
         ...SERVER_KINDS.map(k => `server-${k}`),
     ]
@@ -100,6 +103,11 @@ export class Node3DBuilder {
 
     private async createFactories(kind: string): Promise<Node3DFactory<Node3DGUI, Node3D> | null> {
         if (!kind || kind.trim() === "") return null;
+        const stage = STAGE_CATALOG.find(entry => entry.kind === kind);
+        if (stage) {
+            try { return await createStageFactory(stage, Node3DInstance.SIZE_MULTIPLIER); }
+            catch (error) { console.error('[Stages] Scène indisponible :', error); return null; }
+        }
 
         // Dynamic with the code as kind
         if (kind.startsWith("desc:")) {
@@ -301,8 +309,8 @@ export class Node3DBuilder {
                 const factory = await this.getFactory(kind)
                 if (!factory) return null
 
-                const renderer = await this.renderer.get()
-                const url = await renderer.render(factory)
+                const stage = STAGE_CATALOG.find(entry => entry.kind === kind)
+                const url = stage ? stageAssetUrl(stage.thumbnail) : await (await this.renderer.get()).render(factory)
 
                 const uv = await this.atlas.add(url)
                 return { url, uv }

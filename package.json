@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test:stages": "node --import ./scripts/stage-test-loader.mjs --test tests/stages/*.test.mjs",
     "dev": "cross-env HTTPS=true vite --host",
     "server": "npm --prefix server-config run dev",
     "all": "concurrently --handleInput --prefixColors red,green \"npm run server\" \"npm run dev\"",
@@ -26,6 +27,7 @@
     "vite": "6.3.4"
   },
   "dependencies": {
+    "@aya/stage-kit": "file:../hyppolite-publication-aya/packages/stage-kit",
     "@babylonjs/core": "^8.56.0",
     "@babylonjs/gui": "^8.56.0",
     "@babylonjs/havok": "^1.3.10",

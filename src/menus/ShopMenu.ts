@@ -240,7 +240,7 @@ export class ShopMenu extends AbstractMenu {
                 allEntries = entries
 
                 const menus = {
-                    'Décors': { Stages: [] },
+                    'Décors': { Stages: [], Concerts: [] },
                     Video: {
                         Generator: [],
                         Effect: [],
@@ -275,6 +275,7 @@ export class ShopMenu extends AbstractMenu {
 
                     const target = [] as string[][]
                     if (tags.includes("stage")) target.push(menus['Décors'].Stages)
+                    if (tags.includes('concert')) target.push(menus['Décors'].Concerts)
 
                     if (tags.includes("consumer") && !tags.includes("visualizer")) target.push(menus.Output.Output)
 

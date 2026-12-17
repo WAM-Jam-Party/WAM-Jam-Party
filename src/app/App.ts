@@ -218,6 +218,8 @@ export class App {
                 WamTransportManager.getInstance(audioContext),
                 Node3dManager.getInstance(),
                 ShopMenuSystem.getInstance(),
+                new ConcertWorkspace(Node3dManager.getInstance(), ConcertSerialization.getInstance(),
+                    message => MenuSystem.getInstance().showMessage(message, '#80e7d2', 3500)),
             ),
             ContextMenuSystem.initialize(
                 SceneManager.getInstance(),
@@ -364,3 +366,5 @@ export class App {
     }
 
 }
+import { ConcertWorkspace } from '../concerts/ConcertWorkspace';
+import { Serialization as ConcertSerialization } from './node3d/Serialization';

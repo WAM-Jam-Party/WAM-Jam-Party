@@ -50,7 +50,7 @@ try {
     await page.locator('#renderCanvas').waitFor({ state: 'visible' });
     await frames(20); result.steps.push('session invitée temporaire');
     await page.keyboard.press('y');
-    await clickControl('Décors'); await frames(15);
+    await clickControl('Décors'); await clickControl('Stages'); await frames(15);
     await shot('01-catalogue'); result.steps.push('Décors / Stages et imagette');
     await clickControl('Scène Aya · compacte');
     await waitFor(async () => (await observe()).stages.length === 1);

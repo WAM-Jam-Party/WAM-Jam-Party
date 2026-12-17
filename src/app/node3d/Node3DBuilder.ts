@@ -2,7 +2,7 @@ import { Node3DInstance } from "../../node3d/instance/Node3DInstance.ts";
 import { Node3D, Node3DFactory, Node3DGUI } from "../../node3d/Node3D";
 import { OscillatorN3DFactory } from "../../node3d/subs/OscillatorN3D.ts";
 import { Node3dManager } from "./Node3dManager.ts";
-import { SceneManager } from "../SceneManager.ts";
+import { SceneManager, GROUND_HEIGHT } from "../SceneManager.ts";
 import { WamInitializer } from "../WamInitializer.ts";
 import { WAMGuiInitCode, examples } from "wam3dgenerator";
 import { Wam3DGeneratorN3DFactory } from "../../node3d/subs/Wam3DGeneratorN3D.ts";
@@ -54,6 +54,8 @@ import { TimerN3DFactory } from "../../node3d/subs/TimerN3D.ts";
 import { ChestN3DFactory } from "../../node3d/subs/chest/ChestN3D.ts";
 import { STAGE_CATALOG, stageAssetUrl } from "../../stages/catalog.ts";
 import { createStageFactory } from "../../stages/createStageFactory.ts";
+import { CONCERT_CATALOG, concertAssetUrl } from '../../concerts/catalog';
+import { createConcertFactory } from '../../concerts/createConcertFactory';
 
 export type Node3DConfig = { name: string, wam3d: WAMGuiInitCode }
 
@@ -86,6 +88,7 @@ export class Node3DBuilder {
         "plaque", "randomizer", "chest", "timer",
         "midinetwork", "automationnetwork",
         ...STAGE_CATALOG.map(entry => entry.kind),
+        ...CONCERT_CATALOG.map(entry => entry.kind),
         ...Object.keys(examples).map(k => `wam3d-${k}`),
         ...SERVER_KINDS.map(k => `server-${k}`),
     ]
@@ -103,6 +106,21 @@ export class Node3DBuilder {
 
     private async createFactories(kind: string): Promise<Node3DFactory<Node3DGUI, Node3D> | null> {
         if (!kind || kind.trim() === "") return null;
+        const concert = CONCERT_CATALOG.find(entry => entry.kind === kind);
+        if (concert) {
+            try {
+                return await createConcertFactory(concert, Node3DInstance.SIZE_MULTIPLIER, GROUND_HEIGHT, () => {
+                    const hidden = new Set<AbstractMesh>();
+                    for (const [, node] of Node3dManager.getInstance().getRegistry().nodes.entries()) {
+                        if (!node.hasBoundingBox) continue;
+                        hidden.add(node.boundingBoxMesh); hidden.add(node.enclosingBox);
+                        // Video node displays must not re-enter a camera feed.
+                        if (node.factory.tags.includes('video')) node.boundingBoxMesh.getChildMeshes().forEach(mesh => hidden.add(mesh));
+                    }
+                    return SceneManager.getInstance().getScene().meshes.filter(mesh => !hidden.has(mesh));
+                }, () => SceneManager.getInstance().acquireStaticConcertGround());
+            } catch (error) { console.error('[Concerts] Concert indisponible :', error); return null; }
+        }
         const stage = STAGE_CATALOG.find(entry => entry.kind === kind);
         if (stage) {
             try { return await createStageFactory(stage, Node3DInstance.SIZE_MULTIPLIER); }
@@ -310,7 +328,8 @@ export class Node3DBuilder {
                 if (!factory) return null
 
                 const stage = STAGE_CATALOG.find(entry => entry.kind === kind)
-                const url = stage ? stageAssetUrl(stage.thumbnail) : await (await this.renderer.get()).render(factory)
+                const concert = CONCERT_CATALOG.find(entry => entry.kind === kind)
+                const url = stage ? stageAssetUrl(stage.thumbnail) : concert ? concertAssetUrl(concert.thumbnail) : await (await this.renderer.get()).render(factory)
 
                 const uv = await this.atlas.add(url)
                 return { url, uv }

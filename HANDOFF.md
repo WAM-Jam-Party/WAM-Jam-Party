@@ -1,5 +1,20 @@
 # Relais Aya — WAM officiel
 
+## État prioritaire au 17 décembre 2026 — reprise W2
+
+Lire **`RELAIS_IA_2026-12-17.md`** avant de continuer (copie à remettre : `../../outputs/RELAIS_IA_AYA_17_DECEMBRE_2026.md`) : ce relais détaillé décrit les deux dépôts, les contrats, fichiers, commandes, preuves et blocages. Les paragraphes W1 ci-dessous restent historiques.
+
+- W1 est committé localement : `4c9b8fb748617cad8b6b5f88d41202cad5919399`, branche **Aya**. Aucun push n’est confirmé.
+- W2 ajoute un concert complet, son export auteur, ses caméras, sa console native et Save/Load par graphe WAM ; voir `CONCERTS_AYA.md`. La bibliothèque unique reste dans le dépôt voisin.
+- Tests exécutés : atelier 859/103 ; WAM 20/20 ; TypeScript et lint ont passé avant les dernières modifications précisées dans le relais. Parcours Chrome complet export/import/routes/save/reloads/NoteBox/refus invalide réussi sans exception de page.
+- **Défaut visuel ouvert** : malgré des RTT non noirs et un routage correct, les surfaces d’écran et certains labels de console sont encore blancs sur les captures. Le test RTT ne valide pas leur affichage final. Corriger avant livraison et test XR.
+- Dernier ajout : pause à bail du WaveGround pendant la vie des concerts (`createGroundPause`, SceneManager et factory). Un test du bail passe ; branchement réel pas encore compilé ni testé en navigateur. Ne pas supprimer le sol de navigation natif.
+- Dernière demande : **scène circulaire**, pas caméra orbitale ; reprendre dans le shop WAM les six stages, les décors isolés et plusieurs assemblages de l’atelier. **Ce catalogue élargi n’est pas encore ajouté**. Le snapshot actuel n’accepte qu’un nœud concert ; prévoir explicitement la sauvegarde des futurs ajouts.
+- Production `dist/` encore W1 ; le build de recette W2 n’inclut pas le dernier bail de sol. Ports 3000/5173/5184 répondent lors du relais, à revérifier.
+- scrcpy portable installé hors dépôt, version vérifiée. ADB bloqué sur `\\.android` dans l’environnement de l’assistant ; aucun essai casque/casting/vidéo. Voir `QUEST_DEMO.md`.
+- Publication bloquée : connecteur GitHub **403 Resource not accessible by integration** ; Git Credential Manager sans authentification utilisable. Ne pas répéter les mêmes essais ni contourner la connexion. Aya autorise déjà un push normal lorsque le code marche et les droits sont rétablis.
+- Enregistrer ce travail comme **WIP local** pour la passation ; ne pas le présenter comme intégré à main, publié ou validé en VR. Aucun contrôle distant sans avatar implémenté.
+
 ## Mandat actuel
 
 Le 16 décembre 2026, Aya a explicitement demandé d'ajouter sa première stage au catalogue officiel sur la branche **Aya**, en réutilisant les outils de placement existants. Cette demande autorise W1 après l'analyse et le lancement intact W0 ; elle remplace l'ancienne attente « ne pas modifier WAM » des documents de l'atelier. Ne pas étendre cette autorisation à une réécriture des manipulations VR ou à la régie distante.
@@ -7,7 +22,7 @@ Le 16 décembre 2026, Aya a explicitement demandé d'ajouter sa première stage 
 ## Dépôts
 
 - Ici : `WAM-Jam-Party/WAM-Jam-Party`, branche locale `Aya`, base `e99117c`.
-- Voisin `../hyppolite-publication-aya`, branche `aya-scene-et-decore`, bibliothèque unique `packages/stage-kit` au commit de base `36b1ae5`.
+- Voisin `../hyppolite-publication-aya`, branche `aya-scene-et-decore`, bibliothèque unique `packages/stage-kit` : WIP sauvegardé en `05d4d50` depuis la base `36b1ae5`.
 - Ancien `../musical-multiverse-vr` de Dorian : conserver, ne pas utiliser comme cible actuelle.
 
 ## Implémentation W1

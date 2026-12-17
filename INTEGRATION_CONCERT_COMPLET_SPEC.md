@@ -1,6 +1,6 @@
 # Suite demandée par Michel — concert complet
 
-Retour transmis par Aya le 17 décembre 2026. Ce document décrit la suite de W1, **pas des fonctionnalités déjà implémentées**.
+Retour transmis par Aya le 17 décembre 2026. W1 est enregistré et testé sur PC ; W2 est implémenté en partie et ses tests de données/Save/Load/routage passent, mais **l’affichage des écrans reste blanc sur les captures**. La recette matérielle et la publication restent ouvertes. Lire l’état actualisé dans `HANDOFF.md` et `../../outputs/RELAIS_IA_AYA_17_DECEMBRE_2026.md` ; la liste ci-dessous conserve l’ordre et les critères de travail, pas une déclaration de validation complète.
 
 ## Cible
 

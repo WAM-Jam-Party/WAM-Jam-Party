@@ -22,20 +22,27 @@ export class BoundingBox {
     readonly holdable: HoldableBehaviour
     public boundingBox!: B.Mesh;
     private unsubscribeIO?: () => void;
+    private material: B.StandardMaterial;
 
     public on_move = ()=>{}
 
-    constructor(private draggable: B.AbstractMesh) {
+    constructor(private draggable: B.AbstractMesh, preserved?: {
+        size: B.Vector3; position: B.Vector3; rotation: B.Quaternion; scale: B.Vector3;
+    }) {
 
         // Create the bounding box
-        let w = this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.x * 2
-        let h = this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.y * 2
-        let d = this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.z * 2
+        let w = preserved?.size.x ?? this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.x * 2
+        let h = preserved?.size.y ?? this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.y * 2
+        let d = preserved?.size.z ?? this.draggable.getBoundingInfo().boundingBox.extendSizeWorld.z * 2
 
         let center = this.draggable.getBoundingInfo().boundingBox.centerWorld
 
         const boundingBox = this.boundingBox = B.MeshBuilder.CreateBox(`boundingBox`, {width:w+.01, height:h+.01, depth:d+.1}, this.scene)
-        boundingBox.position.copyFrom(center)
+        boundingBox.position.copyFrom(preserved?.position ?? center)
+        if (preserved) {
+            boundingBox.rotationQuaternion = preserved.rotation.clone()
+            boundingBox.scaling.copyFrom(preserved.scale)
+        }
         
         this.draggable.setParent(boundingBox)
 
@@ -43,7 +50,7 @@ export class BoundingBox {
         // render correctly as translucent overlays. Without this, the default
         // opaque material ignores alpha, causing the box to appear as a solid
         // black cube when visibility > 0.
-        const bbMat = new B.StandardMaterial(`boundingBox_mat`, this.scene)
+        const bbMat = this.material = new B.StandardMaterial(`boundingBox_mat`, this.scene)
         bbMat.diffuseColor = B.Color3.White()
         bbMat.emissiveColor = new B.Color3(0.3, 0.3, 0.3)
         bbMat.alpha = 1
@@ -55,11 +62,11 @@ export class BoundingBox {
         this.boundingBox.visibility = 0
         this.boundingBox.isPickable = true
         this.boundingBox.checkCollisions = false
-        this.positionBoundingBoxInFrontOfPlayer()
-
-        this.boundingBox.rotation.x = -Math.PI / 6
-
-        this.boundingBox.rotationQuaternion = B.Quaternion.FromEulerVector(this.boundingBox.rotation)
+        if (!preserved) {
+            this.positionBoundingBoxInFrontOfPlayer()
+            this.boundingBox.rotation.x = -Math.PI / 6
+            this.boundingBox.rotationQuaternion = B.Quaternion.FromEulerVector(this.boundingBox.rotation)
+        }
 
         // Holdable behaviour
         const hitboxes = N3DInteractions.hitboxes
@@ -149,6 +156,7 @@ export class BoundingBox {
     public dispose(): void {
         this.unsubscribeIO?.();
         this.boundingBox?.dispose()
+        this.material.dispose()
     }
 
 }

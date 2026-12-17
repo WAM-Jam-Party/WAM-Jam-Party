@@ -1,0 +1,421 @@
+{
+  "format": "aya-concert-environment",
+  "version": 1,
+  "stage": {
+    "format": "wam-stage",
+    "version": 2,
+    "name": "Concert 1",
+    "thumbnail": "assets/concerts/concert-1.png",
+    "include": {
+      "stage": true,
+      "performers": true,
+      "audience": true
+    },
+    "content": {
+      "format": "aya-decors",
+      "version": 1,
+      "preset": "festival",
+      "floor": "wood",
+      "objects": [
+        {
+          "id": "screen-0",
+          "kind": "screen",
+          "position": [
+            -17,
+            7,
+            10
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#865bff",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "screen-1",
+          "kind": "screen",
+          "position": [
+            17,
+            7,
+            10
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#865bff",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "screen-2",
+          "kind": "screen",
+          "position": [
+            0,
+            7,
+            15.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#865bff",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "lamp-0",
+          "kind": "lamp",
+          "position": [
+            -6,
+            9.5,
+            7
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#ff4066",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "lamp-1",
+          "kind": "lamp",
+          "position": [
+            0,
+            9.5,
+            7
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#48ed9d",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "lamp-2",
+          "kind": "lamp",
+          "position": [
+            6,
+            9.5,
+            7
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#498aff",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "escalier-gauche",
+          "kind": "stairs",
+          "position": [
+            -8,
+            0,
+            2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#536476",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "escalier-droit",
+          "kind": "stairs",
+          "position": [
+            8,
+            0,
+            2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#536476",
+          "intensity": 3,
+          "beam": true
+        },
+        {
+          "id": "regie-locale",
+          "kind": "booth",
+          "position": [
+            11,
+            0,
+            -12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "color": "#536476",
+          "intensity": 3,
+          "beam": true
+        }
+      ],
+      "audience": {
+        "layout": "semicircle",
+        "count": 30,
+        "radius": 18,
+        "spacing": 1.6,
+        "color": "#445b78"
+      }
+    },
+    "kind": "stage",
+    "origin": [
+      0,
+      0,
+      10
+    ]
+  },
+  "cameras": [
+    {
+      "id": 1,
+      "name": "Ensemble frontal",
+      "pose": {
+        "position": [
+          0,
+          9,
+          -21
+        ],
+        "rotation": [
+          0.06411760041507655,
+          0,
+          0,
+          0.9979423496961197
+        ]
+      },
+      "fovDegrees": 48,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 2,
+      "name": "Côté gauche",
+      "pose": {
+        "position": [
+          -13,
+          4,
+          1
+        ],
+        "rotation": [
+          0.04065224491547911,
+          0.49507294877507485,
+          -0.023197399160932955,
+          0.8675897942268872
+        ]
+      },
+      "fovDegrees": 52,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 3,
+      "name": "Côté droit",
+      "pose": {
+        "position": [
+          13,
+          4,
+          1
+        ],
+        "rotation": [
+          0.04065224491547911,
+          -0.49507294877507485,
+          0.023197399160932955,
+          0.8675897942268872
+        ]
+      },
+      "fovDegrees": 52,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 4,
+      "name": "Chanteur",
+      "pose": {
+        "position": [
+          0,
+          3.6,
+          2.3
+        ],
+        "rotation": [
+          0.10098836407851616,
+          0,
+          0,
+          0.994887606878659
+        ]
+      },
+      "fovDegrees": 34,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 5,
+      "name": "Guitariste",
+      "pose": {
+        "position": [
+          -7,
+          3.4,
+          3.5
+        ],
+        "rotation": [
+          0.06485189067624143,
+          0.22924228470720792,
+          -0.015309454668977783,
+          0.9710859013370933
+        ]
+      },
+      "fovDegrees": 34,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 6,
+      "name": "Bassiste",
+      "pose": {
+        "position": [
+          7,
+          3.4,
+          3.5
+        ],
+        "rotation": [
+          0.06485189067624143,
+          -0.22924228470720792,
+          0.015309454668977783,
+          0.9710859013370933
+        ]
+      },
+      "fovDegrees": 34,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 7,
+      "name": "Batterie",
+      "pose": {
+        "position": [
+          -3,
+          4.3,
+          12.7
+        ],
+        "rotation": [
+          0.14540347828537323,
+          0.5989069000080839,
+          -0.11171033901363278,
+          0.7795441961702244
+        ]
+      },
+      "fovDegrees": 52,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 8,
+      "name": "Plongée plateau",
+      "pose": {
+        "position": [
+          0,
+          9,
+          9
+        ],
+        "rotation": [
+          0.6580585475467229,
+          0,
+          0,
+          0.7529667642072241
+        ]
+      },
+      "fovDegrees": 78,
+      "near": 0.1,
+      "far": 200
+    },
+    {
+      "id": 9,
+      "name": "Contrechamp public",
+      "pose": {
+        "position": [
+          0,
+          4.5,
+          14
+        ],
+        "rotation": [
+          4.009762041430054e-18,
+          0.9978535942202382,
+          -0.0654843836479515,
+          6.110091050897482e-17
+        ]
+      },
+      "fovDegrees": 60,
+      "near": 0.1,
+      "far": 200
+    }
+  ],
+  "routing": [
+    1,
+    2,
+    3
+  ]
+}

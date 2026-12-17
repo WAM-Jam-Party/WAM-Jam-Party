@@ -76,7 +76,7 @@ export class MenuSystem {
 
 
     //// Utiliies ////
-    showMessage(message: string, color?: string){
+    showMessage(message: string, color?: string, durationMs = 600){
         const menu = new MessageMenu(
             this.scenes.getScene(),
             this.scenes.getUtilityLayer().utilityLayerScene,
@@ -85,7 +85,7 @@ export class MenuSystem {
         )
         setTimeout(() => {
             if(menu.isVisible) menu.hide()
-        }, 600)
+        }, durationMs)
         this.open(menu)
     }
     

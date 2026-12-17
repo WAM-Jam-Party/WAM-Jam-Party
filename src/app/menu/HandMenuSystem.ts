@@ -16,6 +16,7 @@ import { DrawingSystem } from "../social/DrawingSystem"
 import { VoiceChatSystem } from "../social/VoiceChatSystem"
 import { SocialWheelSystem } from "../social/SocialWheelSystem"
 import { TransportSync } from "../../network/TransportSync"
+import type { ConcertWorkspace } from '../../concerts/ConcertWorkspace';
 
 
 /**
@@ -49,6 +50,7 @@ export class HandMenuSystem {
         readonly wamTransport: WamTransportManager,
         readonly nodeManager: Node3dManager,
         readonly shopMenu: ShopMenuSystem,
+        readonly concerts?: ConcertWorkspace,
     ){            
         // Pointer and selector
         this.pointer = inputs.left.pointer
@@ -134,6 +136,12 @@ export class HandMenuSystem {
         buttons.push({ label: "🛒 Open/Close shop menu", color: "#ffcc66", click: async()=>{
             this.shopMenu.toggle()
         }})
+
+        // Leave session
+        if (this.concerts) {
+            buttons.push({ label: '💾 Sauver concert', color: '#80e7d2', click: () => { void this.concerts!.save(); } });
+            buttons.push({ label: '📂 Charger concert', color: '#80e7d2', click: () => this.concerts!.open() });
+        }
 
         // Leave session
         buttons.push({ label: "↩ Leave session", color: "#ff9966", click: ()=>{

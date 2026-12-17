@@ -4,6 +4,8 @@ import { Node3dManager } from '../../src/app/node3d/Node3dManager';
 import { SceneManager } from '../../src/app/SceneManager';
 import { ShopMenuSystem } from '../../src/app/menu/ShopMenuSystem';
 import { InputManager } from '../../src/xr/inputs/InputManager';
+import { HandMenuSystem } from '../../src/app/menu/HandMenuSystem';
+import { MenuSystem } from '../../src/app/menu/MenuSystem';
 
 function project(point: Vector3) {
     const scene = SceneManager.getInstance().getScene(), engine = scene.getEngine();
@@ -12,9 +14,29 @@ function project(point: Vector3) {
     return { x: screen.x, y: screen.y };
 }
 
-export function snapshot() {
+export async function snapshot() {
     const scene = SceneManager.getInstance().getScene();
+    const nodes = [...Node3dManager.getInstance().getRegistry().nodes.entries()];
+    const concerts = await Promise.all(nodes.filter(([, node]) => node.factory.tags.includes('concert')).map(async ([id, node]) => {
+        const gui = (node as any).gui;
+        const meshes = gui.meshes.filter((mesh: any) => !mesh.isDisposed() && mesh.getTotalVertices());
+        meshes.forEach((mesh: any) => mesh.computeWorldMatrix(true));
+        return { id, asset: await node.getState('concert'), position: node.boundingBoxMesh.position.asArray(),
+            rotation: node.boundingBoxMesh.rotationQuaternion?.asArray(), scale: node.boundingBoxMesh.scaling.x,
+            minimumY: Math.min(...meshes.map((mesh: any) => mesh.getBoundingInfo().boundingBox.minimumWorld.y)),
+            pitch: node.boundingBoxMesh.rotationQuaternion?.toEulerAngles().x,
+            roll: node.boundingBoxMesh.rotationQuaternion?.toEulerAngles().z,
+            feeds: gui.feedCount(),
+            controls: [...node.buttons.keys()],
+        };
+    }));
     return {
+        animatedGroundPaused: SceneManager.getInstance().isConcertGroundStatic(),
+        concerts,
+        resources: { meshes: scene.meshes.length, materials: scene.materials.length, textures: scene.textures.length,
+            cameras: scene.cameras.length, feeds: scene.customRenderTargets.length,
+            utilityMeshes: SceneManager.getInstance().getUtilityLayer().utilityLayerScene.meshes.length },
+        menuOpen: !!MenuSystem.getInstance().current_menu,
         nodes: [...Node3dManager.getInstance().getRegistry().nodes.entries()]
             .map(([id, node]) => ({ id, label: node.factory.label, tags: node.factory.tags })),
         stages: [...Node3dManager.getInstance().getRegistry().nodes.entries()]
@@ -27,12 +49,19 @@ export function snapshot() {
             })),
         target: InputManager.getInstance().right?.pointer.targetMesh?.name,
         camera: scene.activeCamera!.globalPosition.asArray(),
+        forward: scene.activeCamera!.getDirection(Vector3.Forward()).asArray(),
+        right: scene.activeCamera!.getDirection(Vector3.Right()).asArray(),
     };
 }
 
 export function controlPoint(label: string) {
     // Test-only access to the GUI texture; no application control is changed.
-    const menu = ShopMenuSystem.getInstance().menu as any;
+    return menuControlPoint(ShopMenuSystem.getInstance().menu, label);
+}
+export function handControlPoint(label: string) { return menuControlPoint(HandMenuSystem.getInstance().menu, label); }
+export function handMenuCenter() { return project(HandMenuSystem.getInstance().menu.plane.absolutePosition); }
+function menuControlPoint(value: unknown, label: string) {
+    const menu = value as any;
     if (!menu?.isVisible || !menu.texture) return null;
     const controls = menu.texture.rootContainer.getDescendants(false);
     const button = controls.find((control: any) => control.textBlock?.text === label ||
@@ -40,7 +69,42 @@ export function controlPoint(label: string) {
     if (!button) return null;
     const measure = button._currentMeasure, size = menu.texture.getSize();
     if (!measure.width || !measure.height) return null;
+    const cx = measure.left + measure.width / 2, cy = measure.top + measure.height / 2;
+    for (let parent = button.parent; parent; parent = parent.parent) {
+        const clip = parent._currentMeasure;
+        if (parent.clipChildren && clip && (cx < clip.left || cx > clip.left + clip.width || cy < clip.top || cy > clip.top + clip.height)) return null;
+    }
     const local = new Vector3((measure.left + measure.width / 2) / size.width - 0.5,
         0.5 - (measure.top + measure.height / 2) / size.height, 0);
     return project(Vector3.TransformCoordinates(local, menu._plane.computeWorldMatrix(true)));
+}
+
+export function consolePoint(id: string) {
+    const node = [...Node3dManager.getInstance().getRegistry().nodes.entries()].map(([, node]) => node)
+        .find(node => node.factory.tags.includes('concert'));
+    const mesh = node?.buttons.get(id)?.config.meshes[0];
+    if (!mesh) return null;
+    mesh.computeWorldMatrix(true); return project(mesh.getBoundingInfo().boundingBox.centerWorld);
+}
+export function consolePose(id = 'concert-camera-C2') {
+    const node = [...Node3dManager.getInstance().getRegistry().nodes.entries()].map(([, node]) => node)
+        .find(node => node.factory.tags.includes('concert'));
+    const mesh = node?.buttons.get(id)?.config.meshes[0]; if (!mesh) return null;
+    mesh.computeWorldMatrix(true);
+    return { position: mesh.getBoundingInfo().boundingBox.centerWorld.asArray(),
+        front: Vector3.TransformNormal(new Vector3(0, 0, -1), mesh.getWorldMatrix()).normalize().asArray() };
+}
+
+export async function videoProbe(screenId = 'screen-1') {
+    const scene = SceneManager.getInstance().getScene();
+    const mesh = scene.meshes.find(mesh => mesh.metadata?.category === 'video-surface' && mesh.metadata?.decorId === screenId);
+    const target = (mesh?.material as any)?.emissiveTexture;
+    if (!target?.readPixels) return null;
+    const pixels = await target.readPixels(); if (!pixels) return null;
+    const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+    let hash = 2166136261, colour = 0;
+    for (let index = 0; index < bytes.length; index += 16) {
+        hash = Math.imul(hash ^ bytes[index], 16777619) >>> 0; colour += bytes[index] + bytes[index + 1] + bytes[index + 2];
+    }
+    return { camera: target.activeCamera?.name, fov: target.activeCamera?.fov, hash, colour, bytes: bytes.length };
 }

@@ -106,6 +106,7 @@ export class Serialization {
     public async load(
         description: Node3DGraphDescription,
         onPending?: (pendingKinds: string[]) => void,
+        onCreated?: (node: Node3DInstance) => void,
     ): Promise<Node3DInstance[]>{
         console.log("Loading graph", description)
 
@@ -127,6 +128,7 @@ export class Serialization {
                 )
                 console.log(`Created node ${node}`)
                 if(!node) return
+                onCreated?.(node)
 
                 node.boundingBoxMesh.rotationQuaternion = Quaternion.FromArray(nodeDesc.rotation)
                 node.boundingBoxMesh.position = Vector3.FromArray(nodeDesc.position)

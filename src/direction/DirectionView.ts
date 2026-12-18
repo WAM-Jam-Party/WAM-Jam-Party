@@ -5,6 +5,7 @@ import type { DirectionSnapshot } from "./domain/directionState.ts";
 import { screenSurfaceOffset } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
 import type { ScreenDefinition } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
 import { routingSources } from "./regie/src/domain/direction/screenRouting.ts";
+import { frustumSegments } from "./regie/src/domain/cameras/frustumSegments.ts";
 
 /** Size of the image a camera sends to the screens, 16:9 like the screens. */
 export const FEED_WIDTH = 640
@@ -94,6 +95,55 @@ export class DirectionView {
             surface.material.emissiveTexture = camera === null ? null : this.feeds.get(camera) ?? null
             surface.material.emissiveColor = camera === null ? B.Color3.FromHexString("#050608") : B.Color3.Black()
         }
+        this.cameras = new Map(snapshot.cameras.map(camera => [camera.id, camera]))
+        this.refreshAids()
+    }
+
+    private camerasPickable = false
+    private cameras = new Map<number, CameraDefinition>()
+    private aidsCamera: number | null = null
+    private aids: { key: string, mesh: B.LinesMesh } | null = null
+
+    private refreshAids(): void {
+        const camera = this.aidsCamera === null ? undefined : this.cameras.get(this.aidsCamera)
+        const rig = camera ? this.rigs.get(camera.id) : undefined
+        const key = camera && rig ? `${camera.id}:${camera.fovDegrees}:${camera.near}` : ""
+        if (this.aids?.key === key) return
+        this.aids?.mesh.dispose()
+        this.aids = null
+        if (!camera || !rig) return
+        const lines = frustumSegments(camera.fovDegrees, camera.near).map(line => line.map(point => B.Vector3.FromArray(point)))
+        const mesh = B.MeshBuilder.CreateLineSystem(`direction-camera-${camera.id}-aids`, { lines }, this.scene)
+        mesh.color = B.Color3.FromHexString("#ffd166")
+        mesh.parent = rig.root
+        mesh.isPickable = false
+        mesh.metadata = { category: CAMERA_HELPER, cameraId: camera.id }
+        this.aids = { key, mesh }
+    }
+
+    /** The node carrying the director's stage: its coordinates are those of the VirtualCam director. */
+    get stage(): B.TransformNode {
+        return this.root
+    }
+
+    /** The node of a capture camera, moved by the director's gizmos; null when the camera does not exist. */
+    rigOf(camera: number): B.TransformNode | null {
+        return this.rigs.get(camera)?.root ?? null
+    }
+
+    /** Lets the pointers of this participant pick the cameras: only the director's are allowed to. */
+    setCamerasPickable(pickable: boolean): void {
+        this.camerasPickable = pickable
+        for (const rig of this.rigs.values()) for (const mesh of rig.root.getChildMeshes().concat(rig.label)) mesh.isPickable = pickable
+    }
+
+    /**
+     * Shows the framing aid of a camera, its axis and frustum in yellow, as the director does for the selected
+     * camera; null hides it. Only drawn for the participant who asks.
+     */
+    showAids(camera: number | null): void {
+        this.aidsCamera = camera
+        this.refreshAids()
     }
 
     /** The cameras currently on air, for checks and for the director's interface. */
@@ -107,6 +157,8 @@ export class DirectionView {
     }
 
     dispose(): void {
+        this.aids?.mesh.dispose()
+        this.aids = null
         for (const id of [...this.feeds.keys()]) this.removeFeed(id)
         for (const id of [...this.rigs.keys()]) this.removeRig(id)
         for (const surface of this.screens.values()) this.disposeScreen(surface)
@@ -169,7 +221,7 @@ export class DirectionView {
 
         for (const mesh of [body, lens, label]) {
             mesh.metadata = { category: CAMERA_HELPER, cameraId: id }
-            mesh.isPickable = false
+            mesh.isPickable = this.camerasPickable
         }
 
         const rig: CameraRig = { root, camera, label, labelTexture, labelMaterial, shown: "" }

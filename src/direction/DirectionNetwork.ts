@@ -145,6 +145,28 @@ export class DirectionNetwork {
     this.change('remove a camera', (snapshot) => removeCamera(snapshot, id));
   }
 
+  /**
+   * Publishes the director's cameras as they stand in the director's own registry: added, moved, removed.
+   * A screen showing a camera that is gone turns black.
+   */
+  setCameras(cameras: readonly CameraDefinition[]): void {
+    this.change('change the cameras', (snapshot) => {
+      const read = cameras.map(readCamera);
+      if (!read.length || read.some((camera) => camera === null)) throw new Error('Caméras invalides.');
+      const valid = (read as CameraDefinition[]).sort((a, b) => a.id - b.id);
+      return { cameras: valid, screens: snapshot.screens, routing: readRouting(snapshot.routing, snapshot.screens, valid) };
+    });
+  }
+
+  /** Publishes the routing the director has just put on air, screen by screen. */
+  setRouting(routing: Readonly<Record<number, CameraId | null>>): void {
+    this.change('route the screens', (snapshot) => {
+      const next = { ...snapshot.routing };
+      for (const screen of snapshot.screens) if (screen.id in routing) next[screen.id] = routing[screen.id] ?? null;
+      return { ...snapshot, routing: readRouting(next, snapshot.screens, snapshot.cameras) };
+    });
+  }
+
   private change(action: string, apply: (snapshot: DirectionSnapshot) => DirectionSnapshot): void {
     if (!this.canDirect) throw new Error(`Only the director may ${action}.`);
     const next = apply(this.snapshot());

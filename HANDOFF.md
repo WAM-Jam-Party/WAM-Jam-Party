@@ -1,5 +1,13 @@
 # Relais Aya — WAM officiel
 
+## Priorité actuelle — déplacement à taille humaine (18 décembre)
+
+Aya a signalé de mauvaises proportions et demandé de se déplacer, tourner et monter les escaliers à taille humaine. Défaut trouvé : sol à -1.50 m et yeux PC à +1.60 absolu (3.10 m du sol). Corrigé à sol + 1.60 m. Les modèles restent en mètres, musiciens ~1.82 m.
+
+`src/navigation/WorldNavigation.ts` lit la géométrie transformée marquée par Stage Kit, sans copier les modèles ni recréer les contrôleurs. `PCPlatform` garde les touches natives, ajoute support/obstacles et une vitesse temporelle ; `TeleportTool` garde arc/gâchette mais accepte les marches/plateaux libres et refuse les volumes occupés ; `XRPlatform` conserve la feature de mouvement et la hauteur réelle du casque, sans gravité artificielle sur la tête. Voir `NAVIGATION_SUR_PLATEAUX_A_FAIRE.md` pour détails et limites. Pas de casque réel validé.
+
+Les **37/37** tests (`tests/stages/*.test.mjs`) et `tsc -p tsconfig.build.json` ont passé. La sonde test `tests/stages/browserObserver.ts` reconnaît désormais les boutons empilés `Button` de `BlocksMenu`. Les compilations de recette (`.stage-test-dist`) et de production (`dist/`) ont réussi après le correctif `A`/`E` (aperçu local actif sur `http://127.0.0.1:5180`). Le parcours Chrome `tests/stages/navigation.e2e.mjs` a passé intégralement (`ok: true`, 0 erreur JS) : départ à 1,60 m du sol, descente/montée des 4 marches, marche `A` sans ouverture du menu, ouverture du menu par `E`, sélection réelle de `Teleport` et atterrissage sur une marche haute. Aucun essai Quest réel, aucun test multijoueur et aucune publication GitHub confirmée à ce stade.
+
 ## État prioritaire au 18 décembre 2026 — catalogue et plusieurs assemblages
 
 La recette PC du jour est terminée. Les paragraphes datés du 17 ci-dessous sont historiques. Production normale : http://localhost:5180/. Les commits de clôture sont à lire avec `git log` ; aucune publication distante n’est confirmée.

@@ -3,6 +3,8 @@ import * as B from "@babylonjs/core";
 import {withTimeout} from "../../utils/utils.ts";
 import {Nullable} from "@babylonjs/core";
 import { InputManager } from "../../xr/inputs/InputManager.ts";
+import { GROUND_HEIGHT } from '../SceneManager';
+import { WorldNavigation } from '../../navigation/WorldNavigation';
 
 import "@babylonjs/core/XR/features/WebXRDepthSensing.js";
 import { Platform } from "./Platform.ts";
@@ -19,6 +21,7 @@ export class XRPlatform implements Platform {
     public xrFeaturesManager!: B.WebXRFeaturesManager;
     private _controllersInitialized: boolean = false;
     private _leftControllerObserver?: B.Observer<B.WebXRInputSource>;
+    private _navigationObserver?: B.Observer<XRFrame>;
 
     //@ts-ignore
     private handmenu : Nullable<HandMenu>;
@@ -68,9 +71,19 @@ export class XRPlatform implements Platform {
 
             this.xrInputManager = new XRInputManager(this.xrHelper);
 
-            this.xrHelper.baseExperience.camera.checkCollisions = true;
-            this.xrHelper.baseExperience.camera.applyGravity = true;
-            this.xrHelper.baseExperience.camera.ellipsoid = new B.Vector3(1, 1, 1);
+            const xrCamera = this.xrHelper.baseExperience.camera;
+            // The native movement feature still supplies translation/rotation.
+            // Its virtual translation is constrained to authored standing surfaces below.
+            // Never apply artificial gravity to the tracked head pose.
+            if (!this.isAR) {
+                xrCamera.checkCollisions = false;
+                xrCamera.applyGravity = false;
+                xrCamera.inertia = 0;
+            } else {
+                xrCamera.checkCollisions = true;
+                xrCamera.applyGravity = true;
+                xrCamera.ellipsoid = new B.Vector3(1, 1, 1);
+            }
 
             this.handTracking = this.xrFeaturesManager.getEnabledFeature(B.WebXRFeatureName.HAND_TRACKING) as B.WebXRHandTracking
             
@@ -78,22 +91,21 @@ export class XRPlatform implements Platform {
                 switch (state) {
                     case B.WebXRState.ENTERING_XR:
                         console.log('[*] XR STATE - Entering XR...');
+                        if (!this.isAR) xrCamera.onXRCameraInitializedObservable.addOnce(() => {
+                            xrCamera.position.y = GROUND_HEIGHT + xrCamera.realWorldHeight;
+                        });
                         break;
                     case B.WebXRState.IN_XR:
                         console.log('[*] XR STATE - In XR...');
-                        
-                        // Forcer la gravité à s'appliquer pour éviter de commencer dans les airs
-                        let frameCount = 0;
-                        const gravityObserver = this._scene.onBeforeRenderObservable.add(() => {
-                            const cam = this.xrHelper.baseExperience.camera;
-                            if (cam.applyGravity && cam.cameraDirection) {
-                                const deltaTime = cam.getEngine().getDeltaTime() / 1000.0;
-                                cam.cameraDirection.y -= 9.81 * deltaTime;
-                            }
-                            if (++frameCount >= 10) {
-                                this._scene.onBeforeRenderObservable.remove(gravityObserver);
-                            }
-                        });
+                        // Preserve the pre-existing AR initialization separately.
+                        if (this.isAR) {
+                            let frameCount = 0;
+                            const gravityObserver = this._scene.onBeforeRenderObservable.add(() => {
+                                const cam = this.xrHelper.baseExperience.camera;
+                                if (cam.applyGravity && cam.cameraDirection) cam.cameraDirection.y -= 9.81 * cam.getEngine().getDeltaTime() / 1000;
+                                if (++frameCount >= 10) this._scene.onBeforeRenderObservable.remove(gravityObserver);
+                            });
+                        }
                         
                         // Besoin d'attendre qu'on soit en VR avant d'initialiser les contrôleurs
                         this._initControllersAfterXREntry();
@@ -250,6 +262,23 @@ export class XRPlatform implements Platform {
             movementOrientationFollowsViewerPose: true,
             movementOrientationFollowsController: false,
             customRegistrationConfigurations: swappedHandednessConfiguration
+        });
+        const session = this.xrHelper.baseExperience.sessionManager;
+        if (this._navigationObserver) session.onXRFrameObservable.remove(this._navigationObserver);
+        const navigation = new WorldNavigation(this._scene);
+        // Runs after the native movement feature has filled cameraDirection and
+        // before camera.update integrates it. Physical head tracking is untouched.
+        this._navigationObserver = session.onXRFrameObservable.add(() => {
+            const camera = this.xrHelper.baseExperience.camera, height = camera.realWorldHeight;
+            if (height < .3 || height > 3) return;
+            const delta = camera.cameraDirection;
+            if (Math.hypot(delta.x, delta.z) < 1e-8) { delta.y = 0; return; }
+            const feet = camera.position.subtract(new B.Vector3(0, height, 0));
+            const destination = navigation.walk(feet, delta, height);
+            delta.copyFrom(destination.subtract(feet));
+        });
+        this._scene.onDisposeObservable.addOnce(() => {
+            if (this._navigationObserver) session.onXRFrameObservable.remove(this._navigationObserver);
         });
     }
 }

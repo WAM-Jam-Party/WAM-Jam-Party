@@ -65,13 +65,16 @@ export function controlPoint(label: string) {
     return menuControlPoint(ShopMenuSystem.getInstance().menu, label);
 }
 export function handControlPoint(label: string) { return menuControlPoint(HandMenuSystem.getInstance().menu, label); }
+export function currentControlPoint(label: string) { return menuControlPoint(MenuSystem.getInstance().current_menu, label); }
+export function currentMenuCenter() { return project(MenuSystem.getInstance().current_menu!.plane.absolutePosition); }
 export function handMenuCenter() { return project(HandMenuSystem.getInstance().menu.plane.absolutePosition); }
 function menuControlPoint(value: unknown, label: string) {
     const menu = value as any;
     if (!menu?.isVisible || !menu.texture) return null;
     const controls = menu.texture.rootContainer.getDescendants(false);
     const button = controls.find((control: any) => control.textBlock?.text === label ||
-        (control.name === 'container' && control.getDescendants(false).some((child: any) => child.text === label)));
+        ((control.name === 'container' || control.getClassName?.() === 'Button') &&
+            control.getDescendants(false).some((child: any) => child.text === label)));
     if (!button) return null;
     const measure = button._currentMeasure, size = menu.texture.getSize();
     if (!measure.width || !measure.height) return null;
@@ -156,4 +159,23 @@ export function consoleSurfaceProbe(name = 'concert-console-status') {
     const scene = SceneManager.getInstance().getScene();
     const mesh = scene.meshes.find(mesh => mesh.metadata?.category === 'concert-console' && mesh.name === name);
     return surfaceStats(mesh);
+}
+
+/** Read-only world-space measurements for the human-scale walking recipe. */
+export function navigationProbe() {
+    const scene = SceneManager.getInstance().getScene();
+    return scene.meshes.filter(mesh => mesh.name === 'stage-deck' || mesh.name.startsWith('stage-step-') ||
+        mesh.metadata?.xrNavigationHelper && mesh.metadata?.performer).map(mesh => {
+        mesh.computeWorldMatrix(true);
+        const box = mesh.getBoundingInfo().boundingBox;
+        return { name: mesh.name, role: mesh.metadata?.navigation,
+            min: box.minimumWorld.asArray(), max: box.maximumWorld.asArray(), center: box.centerWorld.asArray() };
+    });
+}
+
+export function teleportProbe() {
+    const scene = SceneManager.getInstance().getScene();
+    const ring = scene.getMeshByName('teleport ring');
+    return ring ? { enabled: ring.isEnabled(), position: ring.position.asArray(),
+        projected: project(ring.position) } : null;
 }

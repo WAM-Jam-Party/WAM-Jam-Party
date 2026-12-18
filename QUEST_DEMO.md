@@ -14,6 +14,6 @@ scrcpy 5.1 portable et son ADB sont installés hors des deux dépôts dans `../.
 
 Un vrai test doit relever le casque/navigateur utilisés, les FPS et le nombre de flux, vérifier les instruments existants et l’absence de gêne. Les tests Chrome/NullEngine ne couvrent pas ces points.
 
-Le téléporteur natif ne cible pour l’instant que le sol plat : la montée sur une stage et ses marches reste à raccorder, voir `NAVIGATION_SUR_PLATEAUX_A_FAIRE.md`. La présence visuelle d’escaliers ne prouve pas cette interaction.
+Le téléporteur natif et la translation virtuelle ont été adaptés aux surfaces hautes et aux obstacles. La marche et la hauteur d’yeux ont une recette PC ; l’arrivée sur les marches, la hauteur réelle et les réentrées XR doivent encore être vérifiées sur un Quest physique. Voir `NAVIGATION_SUR_PLATEAUX_A_FAIRE.md`. Tester chaque marche, le plateau, le retour au sol, la rotation, l’absence d’arrivée dans un musicien/écran cylindrique et la conservation de la hauteur en s’accroupissant. Ne pas modifier le worldScalingFactor pour corriger une hauteur : une unité de modèle reste un mètre.
 
 Sources : [scrcpy officiel et installation Windows](https://github.com/Genymobile/scrcpy/blob/master/doc/windows.md), [configuration USB et ports locaux dans Meta Browser](https://developers.meta.com/vr/documentation/web/browser-remote-debugging/).

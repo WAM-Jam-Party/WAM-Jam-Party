@@ -2,18 +2,19 @@ import {FreeCamera, Matrix, Scene, Vector3} from "@babylonjs/core";
 import { InputManager } from "../../xr/inputs/InputManager.ts";
 import { ControllerInput } from "../../xr/inputs/ControllerInput.ts";
 import { ButtonInput } from "../../xr/inputs/ButtonInput.ts";
-import { SceneManager } from "../SceneManager.ts";
+import { SceneManager, GROUND_HEIGHT } from "../SceneManager.ts";
 import { Platform } from "./Platform.ts";
+import { EYE_HEIGHT, WorldNavigation, eyesOnSurface } from '../../navigation/WorldNavigation';
 
 /**
  * TODO: a vérifier et déplacer
- * The y the eyes of the player sit at, in meters.
+ * Eye height above the supporting surface, in meters (not an absolute world Y).
  *
  * @remarks
  * Held here rather than next to `GROUND_HEIGHT` because it is the desktop camera it describes: in a
  * headset the height of the eyes is the height of the player, and the rig alone stands on the floor.
  */
-export const CAMERA_HEIGHT = 1.6
+export const CAMERA_HEIGHT = EYE_HEIGHT
 
 /** How far in front of the camera the selected hand sits, along the mouse ray, and how far the
  * wheel can push or pull it. */
@@ -52,33 +53,13 @@ export class PCPlatform implements Platform {
 
         // Create the non xr camera
         const camera = scene.getScene().activeCamera!! as FreeCamera
-        camera.position = new Vector3(0,CAMERA_HEIGHT,0)
-        camera.setTarget(new Vector3(1,CAMERA_HEIGHT,0))
+        camera.position = new Vector3(0,GROUND_HEIGHT + CAMERA_HEIGHT,0)
+        camera.setTarget(new Vector3(1,GROUND_HEIGHT + CAMERA_HEIGHT,0))
         camera.minZ = 0.01
         camera.maxZ = 1000
 
 
-        // Non XR Movement controls
-        function direction(d: Vector3){
-            const dd = camera.getDirection(d)
-            dd.y = 0
-            dd.normalize()
-            dd.scaleInPlace(0.1)
-            return dd
-        }
-
-        const forward = onKeyPress(scene.getScene(), "KeyW", () => {
-            camera.position.addInPlace(direction(new Vector3(0,0,1)))
-        })
-        const backward = onKeyPress(scene.getScene(), "KeyS", () => {
-            camera.position.addInPlace(direction(new Vector3(0,0,-1)))
-        })
-        const left = onKeyPress(scene.getScene(), "KeyA", () => {
-            camera.position.addInPlace(direction(new Vector3(-1,0,0)))
-        })
-        const right = onKeyPress(scene.getScene(), "KeyD", () => {
-            camera.position.addInPlace(direction(new Vector3(1,0,0)))
-        })
+        const walking = bindDesktopWalking(scene.getScene(), camera)
 
         // Non XR Camera rotation controls
         let rotateEvent: any
@@ -94,6 +75,7 @@ export class PCPlatform implements Platform {
                 rotateEvent =  (e: MouseEvent)=>{
                     camera.rotation.y += e.movementX * 0.002
                     camera.rotation.x += e.movementY * 0.002
+                    camera.rotation.x = Math.max(-Math.PI / 2 + .05, Math.min(Math.PI / 2 - .05, camera.rotation.x))
                 }
                 document.addEventListener("mousemove", rotateEvent)
             }
@@ -127,10 +109,7 @@ export class PCPlatform implements Platform {
 
         return {
             remove(){
-                forward.remove()
-                backward.remove()
-                left.remove()
-                right.remove()
+                walking.remove()
                 hands.remove()
                 help.remove()
                 document.removeEventListener("keydown", startRotate)
@@ -296,8 +275,10 @@ function simulateControllers(camera: FreeCamera) {
             inputs = InputManager.getInstance()
             if(!inputs) return
 
-            // The buttons and the right thumbstick already know their own keys.
-            for(const button of [inputs.x_button, inputs.y_button, inputs.a_button, inputs.b_button]){
+            // A is reserved for native WASD strafing. The right-hand A button
+            // remains available through E, already mapped below. Walking left
+            // must not open the tool menu in the player's face.
+            for(const button of [inputs.x_button, inputs.y_button, inputs.b_button]){
                 observers.push(button._registerDocumentObserver())
             }
             observers.push(inputs.right.thumbstick._registerKeyObserver(
@@ -450,46 +431,40 @@ function simulateControllers(camera: FreeCamera) {
     }
 }
 
-function onKeyPress(scene: Scene, key: string, callback: () => void) {
-
-    let o: any = null
-
-    function press(){
-        if(!o){
-            o = scene.onAfterPhysicsObservable.add(() => {
-                callback()
-            })
+function bindDesktopWalking(scene: Scene, camera: FreeCamera) {
+    const navigation = new WorldNavigation(scene), keys = new Set<string>()
+    let meshCount = -1
+    const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD'])
+    const down = (event: KeyboardEvent) => {
+        if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true]')) return
+        if (movementKeys.has(event.code) && !event.ctrlKey && !event.metaKey && !event.altKey) keys.add(event.code)
+    }
+    const up = (event: KeyboardEvent) => keys.delete(event.code)
+    const clear = () => keys.clear()
+    const tick = scene.onBeforeRenderObservable.add(() => {
+        if (scene.meshes.length !== meshCount) {
+            meshCount = scene.meshes.length
+            const feet = camera.position.subtract(new Vector3(0, CAMERA_HEIGHT, 0))
+            camera.position.copyFrom(eyesOnSurface(navigation.settle(feet)))
         }
-    }
-
-    function unpress(){
-        if(o) {
-            scene.onAfterPhysicsObservable.remove(o)
-            o = null
-        }
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-        if(event.code === key) press()
-    }
-
-    const onKeyUp = (event: KeyboardEvent) => {
-        if(event.code === key) unpress()
-    }
-
-    document.addEventListener("keydown", onKeyDown)
-    window.addEventListener("blur", unpress)
-    document.addEventListener("keyup", onKeyUp)
-
-    return {
-        remove(){
-            document.removeEventListener("keydown", onKeyDown)
-            window.removeEventListener("blur", unpress)
-            document.removeEventListener("keyup", onKeyUp)
-            unpress()
-        }
-    }
-
+        const x = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+        const z = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
+        if (!x && !z) return
+        const forward = camera.getDirection(Vector3.Forward()); forward.y = 0; forward.normalize()
+        const right = camera.getDirection(Vector3.Right()); right.y = 0; right.normalize()
+        const delta = forward.scale(z).addInPlace(right.scale(x))
+        // Metres per second, independent of GPU/FPS; diagonal speed is unchanged.
+        if (delta.lengthSquared()) delta.normalize().scaleInPlace(2 * Math.min(.05, scene.getEngine().getDeltaTime() / 1000))
+        const foot = camera.position.subtract(new Vector3(0, CAMERA_HEIGHT, 0))
+        camera.position.copyFrom(eyesOnSurface(navigation.walk(foot, delta)))
+    })
+    document.addEventListener('keydown', down); document.addEventListener('keyup', up)
+    window.addEventListener('blur', clear)
+    return { remove() {
+        scene.onBeforeRenderObservable.remove(tick)
+        document.removeEventListener('keydown', down); document.removeEventListener('keyup', up)
+        window.removeEventListener('blur', clear); clear()
+    } }
 }
 
 /** The keys, listed over the canvas, since a desktop player has no controller to look at. */
@@ -506,7 +481,7 @@ const CONTROLS: [string, string][] = [
     ["Ctrl", "bouton du haut (B ou Y)"],
     ["E", "bouton du bas (A ou X)"],
     ["Flèches", "joystick droit"],
-    ["A B X Y", "les quatre boutons"],
+    ["B X Y", "boutons B X Y ; A via E"],
 ]
 
 /**

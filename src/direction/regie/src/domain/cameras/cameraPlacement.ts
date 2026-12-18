@@ -1,7 +1,5 @@
-// Copied from the VirtualCam director (src/domain/cameras/cameraPlacement.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
-import type { CameraDefinition, CameraId, Position3 } from './cameraDefinition.ts';
-import { validateCamera } from './cameraDefinition.ts';
+import type { CameraDefinition, CameraId, Position3 } from './cameraDefinition';
+import { validateCamera } from './cameraDefinition';
 
 /**
  * Placement of a camera added with a right click (addition of 14 December 2026). The new camera stands a little

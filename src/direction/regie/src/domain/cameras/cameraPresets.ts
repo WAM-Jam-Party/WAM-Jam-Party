@@ -1,7 +1,5 @@
-// Copied from the VirtualCam director (src/domain/cameras/cameraPresets.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
-import { lookAtRotation, validateCamera } from './cameraDefinition.ts';
-import type { CameraDefinition, CameraId, Position3 } from './cameraDefinition.ts';
+import { lookAtRotation, validateCamera } from './cameraDefinition';
+import type { CameraDefinition, CameraId, Position3 } from './cameraDefinition';
 
 export function createCameraPresets(): CameraDefinition[] {
   const shots: Array<[CameraId, string, Position3, Position3, number]> = [

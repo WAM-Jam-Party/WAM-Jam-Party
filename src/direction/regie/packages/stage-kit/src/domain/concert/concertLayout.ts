@@ -1,7 +1,5 @@
-// Copied from the VirtualCam director (packages/stage-kit/src/domain/concert/concertLayout.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
-import type { ScreenDefinition } from './screenDefinition.ts';
-import { validateScreens } from './screenDefinition.ts';
+import type { ScreenDefinition } from '../screens/screenDefinition';
+import { validateScreens } from '../screens/screenDefinition';
 
 export interface StageDefinition {
   shape?: 'rectangle' | 'runway' | 'circle' | 'crescent' | 'diamond';

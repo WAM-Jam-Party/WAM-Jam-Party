@@ -1,5 +1,3 @@
-// Copied from the VirtualCam director (src/domain/cameras/cameraDefinition.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
 /**
  * Capture camera number: C1…C9 always exist (presets); since 14 December 2026 the director may add cameras
  * C10…C18 with a right click in the scene, and remove them. The observation, projection and temporary cameras

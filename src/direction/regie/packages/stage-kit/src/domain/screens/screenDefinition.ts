@@ -1,5 +1,3 @@
-// Copied from the VirtualCam director (packages/stage-kit/src/domain/screens/screenDefinition.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
 /** Video surface offset towards the audience (-Z), shared with the director's projection. */
 export const screenSurfaceOffset = .24;
 /** Concert screens: the three built-in ones, plus screens added by other code (régie, 16 December 2026). */

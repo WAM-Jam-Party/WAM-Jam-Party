@@ -1,8 +1,6 @@
-// Copied from the VirtualCam director (src/domain/direction/screenRouting.ts, integration-regie-decors 00c1506).
-// Keep it identical to the original so both sides stay compatible: change it there first.
-import { assertCameraId } from './cameraDefinition.ts';
-import type { CameraId } from './cameraDefinition.ts';
-import { screenLimits } from './screenDefinition.ts';
+import { assertCameraId } from '../cameras/cameraDefinition';
+import type { CameraId } from '../cameras/cameraDefinition';
+import { screenLimits } from '../../../packages/stage-kit/src/domain/screens/screenDefinition';
 
 /**
  * Screen numbers: 1 = gauche, 2 = droite, 3 = centre in the built-in concert. Screens added by other code

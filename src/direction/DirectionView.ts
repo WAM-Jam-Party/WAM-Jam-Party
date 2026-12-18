@@ -1,10 +1,10 @@
 import * as B from "@babylonjs/core";
-import type { CameraDefinition } from "./domain/cameraDefinition.ts";
-import { stageLayout } from "./domain/concertLayout.ts";
+import type { CameraDefinition } from "./regie/src/domain/cameras/cameraDefinition.ts";
+import { stageLayout } from "./regie/packages/stage-kit/src/domain/concert/concertLayout.ts";
 import type { DirectionSnapshot } from "./domain/directionState.ts";
-import { screenSurfaceOffset } from "./domain/screenDefinition.ts";
-import type { ScreenDefinition } from "./domain/screenDefinition.ts";
-import { routingSources } from "./domain/screenRouting.ts";
+import { screenSurfaceOffset } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
+import type { ScreenDefinition } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
+import { routingSources } from "./regie/src/domain/direction/screenRouting.ts";
 
 /** Size of the image a camera sends to the screens, 16:9 like the screens. */
 export const FEED_WIDTH = 640

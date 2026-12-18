@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import type { CameraDefinition, CameraId, CameraPose, Position3 } from './domain/cameraDefinition.ts';
+import type { CameraDefinition, CameraId, CameraPose, Position3 } from './regie/src/domain/cameras/cameraDefinition.ts';
 import {
   addCamera, defaultDirection, moveCamera, readCamera, readDirection, readRouting, readScreen,
   removeCamera, routeScreens, updateCamera,

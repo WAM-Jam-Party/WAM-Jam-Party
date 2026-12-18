@@ -14,7 +14,7 @@
     "docs": "typedoc",
     "update_package_locks": "npm i --package-lock-only; pnpm import",
     "nodeapi": "node scripts/nodeapi.mjs",
-    "test": "node --test tests/"
+    "test": "node --import ./tests/resolve-ts.mjs --test tests/"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

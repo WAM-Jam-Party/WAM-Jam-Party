@@ -1,12 +1,12 @@
-import { addedCamera } from './cameraPlacement.ts';
-import { cloneCamera, maxCameraCount, validateCamera } from './cameraDefinition.ts';
-import type { CameraDefinition, CameraId, CameraPose, Position3 } from './cameraDefinition.ts';
-import { createCameraPresets } from './cameraPresets.ts';
-import { screenLayout } from './concertLayout.ts';
-import { validateScreens } from './screenDefinition.ts';
-import type { ScreenDefinition } from './screenDefinition.ts';
-import { assertScreenId } from './screenRouting.ts';
-import type { RoutingTable, ScreenId } from './screenRouting.ts';
+import { addedCamera } from '../regie/src/domain/cameras/cameraPlacement.ts';
+import { cloneCamera, maxCameraCount, validateCamera } from '../regie/src/domain/cameras/cameraDefinition.ts';
+import type { CameraDefinition, CameraId, CameraPose, Position3 } from '../regie/src/domain/cameras/cameraDefinition.ts';
+import { createCameraPresets } from '../regie/src/domain/cameras/cameraPresets.ts';
+import { screenLayout } from '../regie/packages/stage-kit/src/domain/concert/concertLayout.ts';
+import { validateScreens } from '../regie/packages/stage-kit/src/domain/screens/screenDefinition.ts';
+import type { ScreenDefinition } from '../regie/packages/stage-kit/src/domain/screens/screenDefinition.ts';
+import { assertScreenId } from '../regie/src/domain/direction/screenRouting.ts';
+import type { RoutingTable, ScreenId } from '../regie/src/domain/direction/screenRouting.ts';
 
 /**
  * What the director has set up, and what everyone in the session sees of it: the capture cameras, the
@@ -36,7 +36,7 @@ export function cloneDirection(snapshot: DirectionSnapshot): DirectionSnapshot {
 
 /**
  * The set up of a session where nobody has directed yet: the nine cameras of the director and the three
- * screens of its concert. Screen n starts on camera n, as in Aya's concert, so the screens show something
+ * screens of its concert. Screen n starts on camera n, so the screens show something
  * from the start.
  */
 export function defaultDirection(): DirectionSnapshot {

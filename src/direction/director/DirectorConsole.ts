@@ -20,6 +20,22 @@ import type { DirectionNetwork } from "../DirectionNetwork.ts";
 import type { DirectionView } from "../DirectionView.ts";
 import type { DirectionSnapshot } from "../domain/directionState.ts";
 import { readCamera } from "../domain/directionState.ts";
+import { isProjectedInWam } from "../DirectionView.ts";
+import { createConcertTravelObstacles } from "../regie/src/domain/concert/travelObstacles.ts";
+import { generalFraming, projectionPose } from "../regie/src/domain/projection/projectionFraming.ts";
+import { projectionActive } from "../regie/src/application/presentation/projectionMenuModel.ts";
+import { ProjectionController } from "../regie/src/application/commands/projectionController.ts";
+import { ProjectionOutputs } from "../regie/src/application/commands/projectionOutputs.ts";
+import { CameraRecorder } from "../regie/src/application/commands/cameraRecorder.ts";
+import { createMovementStorage } from "../regie/src/infrastructure/browser/movements/attachMovementList.ts";
+import { createGeneralView } from "../regie/src/infrastructure/babylon/rendering/createGeneralView.ts";
+import type { GeneralView } from "../regie/src/infrastructure/babylon/rendering/createGeneralView.ts";
+import { createCameraFeed } from "../regie/src/infrastructure/babylon/rendering/createCameraFeed.ts";
+import { createProjectionClock } from "../regie/src/infrastructure/browser/projection/createProjectionClock.ts";
+import { createDisplayPort } from "../regie/src/infrastructure/browser/projection/createDisplayPort.ts";
+import { createWindowDestination } from "../regie/src/infrastructure/browser/projection/createWindowDestination.ts";
+import { createReceiverMode } from "../regie/src/infrastructure/network/projection/createReceiverMode.ts";
+import type { ReceiverMode } from "../regie/src/infrastructure/network/projection/createReceiverMode.ts";
 
 /** Cameras are published at most this often while the director drags one, then once more at the end. */
 const PUBLISH_INTERVAL_MS = 50
@@ -35,6 +51,10 @@ export interface DirectorConsoleHost {
     readonly screens: DirectionScreens
     /** Resolves once nothing else drives the screens any more. */
     readonly handedOver: Promise<void>
+    /** The director's browser window: projection windows, external screens, saved movements. */
+    readonly window: Window
+    /** Address of the local receiver service (`npm run receiver`); the director's default when absent. */
+    readonly receiverService?: string
 }
 
 /**
@@ -48,6 +68,10 @@ export interface DirectorConsoleHost {
  * - a passage (effect, sequence, travel): its plan as soon as it starts, so that everyone plays it at the same
  *   time, then its end, which puts its routes on air, or its cancellation.
  *
+ * The general camera, the projection and the recorded movements are the director's own as well, and stay on the
+ * director's computer: the projection shows the session to the public through another window, screen or device,
+ * and a movement played on a camera reaches the session as the camera moves.
+ *
  * It is built when the director opens the console, so it starts from the set up the session already has.
  */
 export class DirectorConsole {
@@ -56,6 +80,11 @@ export class DirectorConsole {
     readonly editor: CameraEditor
     readonly catalog: CameraCatalog
     readonly panel: DirectorPanel
+    readonly recorder: CameraRecorder
+    readonly generalView: GeneralView
+    readonly projection: ProjectionController<B.BaseTexture>
+    readonly outputs: ProjectionOutputs
+    readonly receiver: ReceiverMode | null
     private readonly network: DirectionNetwork
     private readonly view: DirectionView
     private readonly host: DirectorConsoleHost
@@ -79,22 +108,63 @@ export class DirectorConsole {
         this.registry = registryFrom(start)
         this.published = camerasKey(this.registry.snapshot().cameras)
 
+        // General projection, as the VirtualCam director assembles it: a terminal pass outside C1…C9 and the routes
+        const scene = host.scene, window = host.window
+        const travelObstacles = createConcertTravelObstacles()
+        const general = generalFraming()
+        this.generalView = createGeneralView(scene, projectionPose(general), (scene, camera, size) => createCameraFeed(scene, camera, size, isProjectedInWam))
+        // Its poses are in the director's stage, which WAM turns and moves
+        this.generalView.camera.parent = view.stage
+        const clock = createProjectionClock(window)
+        const display = createDisplayPort(window)
+        this.receiver = createReceiverMode(window, this.generalView, clock, host.receiverService)
+        const destinations = [createWindowDestination("external-screen", window, this.generalView, display), createWindowDestination("local-window", window, this.generalView), ...(this.receiver ? [this.receiver.destination] : [])]
+        this.projection = new ProjectionController<B.BaseTexture>({ view: this.generalView, destinations, clock, obstacles: travelObstacles, general, cameras: this.registry })
+        this.outputs = new ProjectionOutputs(display, this.projection, !!this.receiver)
+        void this.outputs.refresh()
+        this.unsubscribe.push(display.onScreensChange(() => { void this.outputs.refresh() }))
+        const tick = scene.onBeforeRenderObservable.add(() => { this.projection.tick(clock.now()); this.recorder.tick(clock.now()) })
+        this.unsubscribe.push(() => scene.onBeforeRenderObservable.remove(tick))
+        const engine = scene.getEngine()
+        const lost = engine.onContextLostObservable.add(() => this.projection.pauseSource("gpu"))
+        const restored = engine.onContextRestoredObservable.add(() => { void this.projection.resumeSource("gpu") })
+        const document = window.document
+        const visibility = () => { if (document.hidden) this.projection.pauseSource("hidden"); else void this.projection.resumeSource("hidden") }
+        document.addEventListener("visibilitychange", visibility)
+        if (document.hidden) this.projection.pauseSource("hidden")
+        this.unsubscribe.push(() => {
+            engine.onContextLostObservable.remove(lost)
+            engine.onContextRestoredObservable.remove(restored)
+            document.removeEventListener("visibilitychange", visibility)
+        })
+
         const screens = start.screens.map(({ id, name }) => ({ id, name }))
-        this.director = new RoutingDirector(this.registry, this.publishedCuts(host.screens), this.publishedPassages(host.screens.driver), () => this.editor.snapshot().dragging, undefined, undefined, screens)
-        this.editor = new CameraEditor(this.registry, host.navigation, id => this.director.isCameraLocked(id))
+        this.director = new RoutingDirector(this.registry, this.publishedCuts(host.screens), this.publishedPassages(host.screens.driver), () => this.editor.snapshot().dragging, undefined, travelObstacles, screens)
+        this.editor = new CameraEditor(this.registry, host.navigation, id => this.director.isCameraLocked(id) || !!this.recorder?.isPlaying(id))
+        this.recorder = new CameraRecorder({ cameras: this.registry, editor: this.editor, storage: createMovementStorage(window), now: () => clock.now(), isLocked: id => this.director.isCameraLocked(id), broadcast: () => this.director.broadcast() })
+        let playingCamera: number | null = null
+        this.unsubscribe.push(this.recorder.subscribe(() => {
+            const playing = this.recorder.snapshot().playing?.camera ?? null
+            if (playing !== playingCamera) { playingCamera = playing; this.editor.refreshAvailability() }
+        }))
         this.unsubscribe.push(this.director.subscribe(() => this.editor.refreshAvailability()))
         this.catalog = new CameraCatalog({
             cameras: this.registry,
             screensShowing: id => Object.entries(this.director.snapshot().routes).filter(([, source]) => source === id).map(([screen]) => Number(screen)).sort(),
             busy: id => {
                 if (this.director.snapshot().pending !== null) return "Diffusion en préparation."
+                const shown = this.projection.snapshot()
+                if (shown.source.kind === "camera" && shown.source.id === id && projectionActive(shown.session)) return `C${id} est projetée.`
                 if (this.director.isCameraLocked(id)) return `C${id} est en passage.`
+                if (this.recorder.isPlaying(id)) return `C${id} joue un mouvement.`
+                const take = this.recorder.snapshot()
+                if (take.recording === id || take.prompt === id) return `C${id} est en enregistrement.`
                 if (this.editor.snapshot().dragging && this.registry.snapshot().selectedId === id) return `C${id} est en déplacement.`
                 return null
             },
             onRemoved: id => this.panel.forgetCamera(id),
         })
-        this.panel = new DirectorPanel(this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, undefined, undefined, undefined, false)
+        this.panel = new DirectorPanel(this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, this.projection, this.outputs, this.receiver?.destination, false)
 
         // The cameras of the registry go to the session; the aids follow the selection, shown from the start
         const opening = this.registry.snapshot()
@@ -182,6 +252,9 @@ export class DirectorConsole {
         if (this.publishTimer) clearTimeout(this.publishTimer)
         this.unsubscribe.forEach(remove => remove())
         this.panel.dispose()
+        this.recorder.dispose()
+        this.projection.dispose()
+        this.generalView.dispose()
         this.editor.dispose()
         this.director.dispose()
         this.view.showAids(null)

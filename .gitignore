@@ -34,3 +34,6 @@ server-config/data
 .env
 # generated Node3D API declarations
 /nodeapi/
+
+# Receiver page of the director, built by npm run build:receiver
+src/direction/regie/dist-receiver

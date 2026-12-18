@@ -39,7 +39,6 @@ export class PanelOverlay implements DirectorPanelView {
     private readonly board: HTMLDivElement
     private readonly keys = new Map<PanelButtonId, HTMLButtonElement>()
     private readonly areas = new Map<keyof typeof AREAS, HTMLDivElement>()
-    private readonly help: HTMLDivElement
     private commands: PanelCommands | null = null
     private model: DirectorPanelModel | null = null
     private hovered: PanelButtonId | null = null
@@ -72,11 +71,6 @@ export class PanelOverlay implements DirectorPanelView {
         this.areas.get("camerasHeading")!.textContent = "CAMÉRAS"
         this.areas.get("screensHeading")!.textContent = "ÉCRANS CIBLES"
 
-        this.help = document.createElement("div")
-        this.help.className = "wj-director-help"
-        this.help.hidden = true
-        this.help.innerHTML = HELP
-        this.element.append(this.help)
 
         // Clicks, presses and wheel turns on the console are the console's: WAM's pointers listen on the document
         for (const type of ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "wheel", "contextmenu"]) {
@@ -117,7 +111,6 @@ export class PanelOverlay implements DirectorPanelView {
         const message = this.areas.get("message")!
         message.textContent = reason || model.message
         message.classList.toggle("wj-director-error", model.error && !reason)
-        this.help.hidden = !model.helpVisible
     }
 
     dispose(): void {
@@ -264,17 +257,6 @@ export class PanelOverlay implements DirectorPanelView {
     }
 }
 
-const HELP = `
-<h3>Régie</h3>
-<p><b>CAMÉRAS</b> : choisir la caméra à cadrer ou à diffuser. Un clic sur le boîtier d’une caméra dans la scène la choisit aussi ; un second clic masque ou affiche son cadre.</p>
-<p><b>ÉCRANS CIBLES</b> : cocher les écrans qui recevront la caméra ; <b>TOUS LES ÉCRANS</b> les coche tous.</p>
-<p><b>DIFFUSER</b> : envoie la caméra choisie sur les écrans cochés, pour tous les participants.</p>
-<p><b>DÉPLACER</b>, <b>ORIENTER</b> : poignées sur la caméra choisie ; un second appui retire l’outil. Échap annule le geste en cours.</p>
-<p><b>FOV</b> : champ vertical, de 20° à 90°. <b>VISER LA SCÈNE</b> oriente vers les musiciens ; <b>RÉINITIALISER</b> rend le cadrage d’origine.</p>
-<p><b>AIDES</b> : axe et cadre jaunes de la caméra choisie. <b>VUE RÉGIE</b> : vue d’ensemble de la scène.</p>
-<p>Ajouter une caméra la pose devant vous ; on ne peut pas supprimer une caméra à l’antenne ni la dernière.</p>
-`
-
 export function installDirectorStyle(document: Document): void {
     if (document.getElementById("wj-director-style")) return
     const style = document.createElement("style")
@@ -293,14 +275,12 @@ export function installDirectorStyle(document: Document): void {
 .wj-director-key[aria-disabled="true"] { cursor: not-allowed; }
 .wj-director-key.wj-camera-key .wj-director-key-label { font-size: 2em; }
 .wj-director-key-detail { font-size: .7em; font-weight: 600; white-space: pre-line; }
+/* The VirtualCam director's interface (regie.scoped.css) over WAM's view: only its own boxes take the pointer */
+#wj-regie { position: fixed !important; inset: 0; z-index: 1100; pointer-events: none; background: none !important; font-size: 13px; }
+#wj-regie > * { pointer-events: auto; }
+#wj-regie > header { top: 56px; left: 12px; padding: 10px 12px; }
+#wj-regie .header-actions { margin-top: 0; }
 .wj-director-thumb { position: absolute; top: 15%; width: 6px; height: 70%; margin-left: -3px; border-radius: 3px; }
-.wj-director-help { position: absolute; bottom: 100%; right: 0; margin-bottom: 8px; width: 420px; max-width: 90vw; background: rgba(15, 25, 32, .96); color: #dcecf2; border: 1px solid #355567; border-radius: 6px; padding: 10px 14px; font-size: 13px; line-height: 1.35; }
-.wj-director-help h3 { margin: 0 0 6px; color: #ffd16a; font-size: 14px; }
-.wj-director-help p { margin: 4px 0; }
-.wj-director-header { position: fixed; top: 56px; left: 12px; z-index: 1200; display: flex; flex-direction: column; gap: 6px; width: 190px; font-family: system-ui, sans-serif; }
-.wj-director-header-title { color: #9fd3ff; font-size: 11px; font-weight: 700; letter-spacing: .08em; background: rgba(0,0,0,.45); padding: 2px 6px; border-radius: 3px; align-self: flex-start; }
-.wj-director-header button { height: 32px; border: 1px solid #355567; border-radius: 4px; background: #1b3442; color: #e8f4f8; font-size: 13px; cursor: pointer; text-align: left; padding: 0 10px; }
-.wj-director-header button[aria-pressed="true"] { background: #5a4a1c; border-color: #ffd16a; color: #ffe7a8; }
 `
     document.head.append(style)
 }

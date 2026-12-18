@@ -14,7 +14,10 @@
     "docs": "typedoc",
     "update_package_locks": "npm i --package-lock-only; pnpm import",
     "nodeapi": "node scripts/nodeapi.mjs",
-    "test": "node --import ./tests/resolve-ts.mjs --test tests/"
+    "test": "node --import ./tests/resolve-ts.mjs --test tests/",
+    "build:receiver": "vite build --config vite.receiver.config.ts",
+    "receiver": "npm run build:receiver && node src/direction/regie/server/receiver/start.ts",
+    "scope-regie-style": "node scripts/scope-regie-style.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

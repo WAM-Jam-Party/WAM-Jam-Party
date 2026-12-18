@@ -9,6 +9,9 @@ import { DirectionFollower } from "./DirectionFollower.ts";
 import { createCameraGizmos } from "./director/CameraGizmos.ts";
 import { DirectorConsole } from "./director/DirectorConsole.ts";
 import { PanelOverlay, installDirectorStyle } from "./director/PanelOverlay.ts";
+import { DirectorDesk } from "./director/DirectorDesk.ts";
+import { regieMarkup } from "./director/regieMarkup.ts";
+import regieStyle from "./director/regie.scoped.css?inline";
 
 /** Name under which the director's gestures hold WAM's pointers and movements. */
 const GESTURE = "director-gesture"
@@ -17,9 +20,10 @@ const GESTURE = "director-gesture"
  * The direction of the session: the capture cameras and the screens of the VirtualCam director, shared by
  * everyone and changed by the director alone.
  *
- * Everyone sees the screens and the cameras. The director also gets the RÉGIE column, top left: the console of
- * the VirtualCam director (its panel, over the view), and adding or removing a camera. The console runs the
- * director's own commands (DirectorConsole); what they change is published to everyone.
+ * Everyone sees the screens and the cameras. The director also gets the interface of the VirtualCam director
+ * over the view (#wj-regie): its RÉGIE group, top left, its panel, its effect gallery, camera preview, recorded
+ * movements, projection and help. The console runs the director's own commands (DirectorConsole, DirectorDesk);
+ * what they change is published to everyone.
  */
 export class DirectionSystem {
     private static _instance?: DirectionSystem
@@ -35,7 +39,8 @@ export class DirectionSystem {
     private console: DirectorConsole | null = null
     private overlay: PanelOverlay | null = null
     private gizmos: { dispose(): void } | null = null
-    private header: HTMLElement | null = null
+    private desk: DirectorDesk | null = null
+    private interface: HTMLElement | null = null
 
     constructor(scene: B.Scene, doc: Y.Doc, role: SessionRole, groundHeight: number) {
         this.scene = scene
@@ -44,7 +49,7 @@ export class DirectionSystem {
         this.unsubscribe.push(this.network.subscribe(() => this.render()))
         this.screens = new DirectionScreens(scene, this.view, document)
         this.follower = new DirectionFollower(this.network, this.screens)
-        if (role.isDirector) this.createHeader(document)
+        if (role.isDirector) this.createInterface(document)
         scene.onDisposeObservable.addOnce(() => this.dispose())
     }
 
@@ -67,6 +72,7 @@ export class DirectionSystem {
         if (this.console || !this.network.canDirect) return this.console
         const overlay = this.overlay = new PanelOverlay(document)
         document.body.append(overlay.element)
+        const panelView = { render: (model: Parameters<PanelOverlay["render"]>[0]) => { overlay.render(model); this.desk?.render(model) } }
         const director = this.console = new DirectorConsole(this.network, this.view, {
             scene: this.scene,
             observer: () => this.scene.activeCamera,
@@ -76,7 +82,9 @@ export class DirectionSystem {
             },
             screens: this.screens,
             handedOver: this.handOver(),
-        }, overlay)
+            window,
+            receiverService: import.meta.env.VITE_RECEIVER_SERVICE as string | undefined,
+        }, panelView)
         overlay.connect({
             activate: id => director.panel.activate(id),
             slide: (id, fraction) => director.panel.slide(id, fraction),
@@ -86,6 +94,7 @@ export class DirectionSystem {
         // The director's own cameras are shown at once, ahead of the session while one is dragged
         this.unsubscribe.push(director.registry.subscribe(() => this.render()))
         this.attachCameraPicking(director)
+        this.desk = new DirectorDesk(document, director, { scene: this.scene, view: this.view, observer: this.scene.activeCamera!, togglePanel: () => this.toggleConsole() })
         return director
     }
 
@@ -110,7 +119,7 @@ export class DirectionSystem {
         const director = this.directorConsole()
         if (!director || !this.overlay) return false
         this.overlay.setOpen(!this.overlay.isOpen())
-        this.header?.querySelector("[data-command=panel]")?.setAttribute("aria-pressed", String(this.overlay.isOpen()))
+        document.getElementById("director-panel-open")?.setAttribute("aria-expanded", String(this.overlay.isOpen()))
         return this.overlay.isOpen()
     }
 
@@ -118,10 +127,11 @@ export class DirectionSystem {
         this.unsubscribe.forEach(remove => remove())
         this.follower?.dispose()
         this.gizmos?.dispose()
+        this.desk?.dispose()
         this.console?.dispose()
         this.screens.dispose()
         this.overlay?.dispose()
-        this.header?.remove()
+        this.interface?.remove()
         this.view.dispose()
         if (DirectionSystem._instance === this) DirectionSystem._instance = undefined
     }
@@ -145,29 +155,26 @@ export class DirectionSystem {
         }
     }
 
-    /** The RÉGIE column of the director, as in the VirtualCam director's header. */
-    private createHeader(document: Document): void {
+    /**
+     * The interface of the VirtualCam director, over the view: its markup and its style sheet, confined to
+     * #wj-regie. The console behind it is built at the director's first gesture on it, once the session has its
+     * set up, and its modules then take the gesture as their own.
+     */
+    private createInterface(document: Document): void {
         installDirectorStyle(document)
-        const header = this.header = document.createElement("div")
-        header.className = "wj-director-header"
-        const title = document.createElement("span")
-        title.className = "wj-director-header-title"
-        title.textContent = "RÉGIE"
-        header.append(title)
-        const button = (command: string, label: string, hint: string, action: () => void) => {
-            const element = document.createElement("button")
-            element.type = "button"
-            element.dataset.command = command
-            element.textContent = label
-            element.title = hint
-            element.addEventListener("click", action)
-            header.append(element)
-            return element
+        if (!document.getElementById("wj-regie-style")) {
+            const style = document.createElement("style")
+            style.id = "wj-regie-style"
+            style.textContent = regieStyle
+            document.head.append(style)
         }
-        button("panel", "Pupitre de régie", "Ouvrir ou fermer le pupitre", () => this.toggleConsole()).setAttribute("aria-pressed", "false")
-        button("add", "Ajouter une caméra", "Pose une caméra devant vous", () => this.directorConsole()?.addCameraAhead())
-        button("remove", "Supprimer la caméra", "Supprime la caméra sélectionnée au pupitre", () => this.directorConsole()?.removeSelectedCamera())
-        for (const type of ["mousedown", "mouseup", "click", "pointerdown", "pointerup"]) header.addEventListener(type, event => event.stopPropagation())
-        document.body.append(header)
+        const element = this.interface = document.createElement("div")
+        element.id = "wj-regie"
+        element.innerHTML = regieMarkup
+        // WAM's pointers listen on the document: the régie's clicks and wheel turns stay the régie's
+        for (const type of ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "wheel", "contextmenu", "dblclick"]) element.addEventListener(type, event => event.stopPropagation())
+        element.addEventListener("pointerdown", () => this.directorConsole(), { capture: true })
+        element.addEventListener("click", () => this.directorConsole(), { capture: true })
+        document.body.append(element)
     }
 }

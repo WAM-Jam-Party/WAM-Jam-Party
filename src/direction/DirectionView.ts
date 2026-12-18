@@ -14,11 +14,14 @@ const STAGE_YAW = -Math.PI / 2
 
 /**
  * Categories of the meshes that are never filmed, the same marks as in the VirtualCam director: a camera filming
- * a screen that shows its own image, or another camera's body, would loop or show the crew on air.
+ * a screen that shows its own image, another camera's body or the director's preview would loop or show the crew
+ * on air.
  */
 const CAMERA_HELPER = "camera-helper"
 const VIDEO_SURFACE = "video-surface"
-const NOT_FILMED = new Set([CAMERA_HELPER, VIDEO_SURFACE])
+/** The director's camera preview, a plane in front of the director's eyes. */
+const CAMERA_PREVIEW = "camera-preview"
+const NOT_FILMED = new Set([CAMERA_HELPER, VIDEO_SURFACE, CAMERA_PREVIEW])
 
 /**
  * What a capture camera films in WAM: the VirtualCam director only films the meshes of its concert, marked as
@@ -30,7 +33,8 @@ export function isFilmedInWam(metadata: unknown): boolean {
 
 /** What the general projection films: the screens too, as in the VirtualCam director, never the cameras. */
 export function isProjectedInWam(metadata: unknown): boolean {
-    return (metadata as { category?: string } | null)?.category !== CAMERA_HELPER
+    const category = (metadata as { category?: string } | null)?.category
+    return category !== CAMERA_HELPER && category !== CAMERA_PREVIEW
 }
 
 interface CameraRig {

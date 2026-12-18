@@ -764,6 +764,7 @@ export class Node3DInstance implements Synchronized {
         audioManager: Node3dManager,
         onAdd?: (instance:Node3DInstance)=>void,
         onRemove?: (instance:Node3DInstance)=>void,
+        canWrite = true,
     ) {
         const syncmanager: SyncManager<Node3DInstance, string> = await SyncManager.create({
             name: "node3d_instances",
@@ -777,6 +778,7 @@ export class Node3DInstance implements Synchronized {
                 onRemove?.(instance)
                 await instance.dispose()
             },
+            canWrite,
         })
         // syncmanager.add(node_id,node,kind)
         return syncmanager

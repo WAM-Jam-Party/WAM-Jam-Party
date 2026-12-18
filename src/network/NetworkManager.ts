@@ -19,20 +19,20 @@ export class NetworkManager {
     readonly node3d
 
 
-    private constructor(readonly rooms: NetworkRoomSystem) {
+    private constructor(readonly rooms: NetworkRoomSystem, canEdit: boolean) {
         this.doc = rooms.doc;
         this.playerId = rooms.playerId;
         this.roomName = rooms.roomName;
-        this.node3d = new Node3DNetwork(rooms.room)
+        this.node3d = new Node3DNetwork(rooms.room, canEdit)
         this.visual = new VisualNetwork(this.doc)
 
         if (NetworkManager.DEBUG_LOG) console.log("Current player id:", this.playerId)
     }
 
     /** Resolves once the objects already in the document are loaded. */
-    public static async initialize(connection: NetworkRoomSystem){
+    public static async initialize(connection: NetworkRoomSystem, canEdit = true){
         // Set first: the nodes created while loading may already ask for the instance.
-        const instance = this.instance = new NetworkManager(connection);
+        const instance = this.instance = new NetworkManager(connection, canEdit);
         await instance.node3d.initialize()
         await instance.visual.initialize()
     }

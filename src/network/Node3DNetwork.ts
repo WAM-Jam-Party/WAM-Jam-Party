@@ -31,7 +31,9 @@ export class Node3DNetwork {
     readonly onConnectionRemoved = new Observable<N3DConnectionInstance>()
 
     constructor(
-        readonly room: NetworkRoom
+        readonly room: NetworkRoom,
+        /** Whether this participant may publish its changes to the shared document. */
+        private readonly canEdit = true,
     ) {
 
     }
@@ -54,6 +56,7 @@ export class Node3DNetwork {
                 }
             },
             instance => this.onNodeRemoved.notifyObservers(instance),
+            this.canEdit,
         )
 
         this.connections = await N3DConnectionInstance.getSyncManager(
@@ -63,6 +66,7 @@ export class Node3DNetwork {
             MenuSystem.getInstance(),
             instance => this.onConnectionAdded.notifyObservers(instance),
             instance => this.onConnectionRemoved.notifyObservers(instance),
+            this.canEdit,
         )
 
         if (Node3DNetwork.DEBUG_LOG) console.log(`[AudioNodeComponent] Initialized`);

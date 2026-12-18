@@ -1,5 +1,5 @@
 import { validateConcertEnvironmentAsset, parseConcertEnvironmentAsset, createConcertEnvironmentAsset,
-    parseProjectDocument, projectToStageAsset, type ConcertEnvironmentAsset } from '@aya/stage-kit';
+    parseProjectDocument, projectToStageAsset, type ConcertEnvironmentAsset } from '../stage-kit';
 import { CONCERT_KIND, isConcertKind } from './catalog';
 import { DECOR_CATALOG, validateCatalogDecor } from '../decors/catalog';
 import { STAGE_CATALOG } from '../stages/catalog';

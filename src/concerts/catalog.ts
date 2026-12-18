@@ -1,4 +1,4 @@
-import { parseConcertEnvironmentAsset } from '@aya/stage-kit';
+import { parseConcertEnvironmentAsset } from '../stage-kit';
 
 export const CONCERT_KIND = 'aya-concert-1';
 export const CONCERT_CATALOG = [{ kind: CONCERT_KIND, label: 'Concert 1 · complet',

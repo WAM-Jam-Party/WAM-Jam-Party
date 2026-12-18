@@ -1,6 +1,6 @@
 import type { Node3DGUIContext } from '../node3d/Node3DGUIContext';
 import type { Node3DButton } from '../node3d/Node3DButton';
-import type { renderConcertEnvironmentAsset } from '@aya/stage-kit';
+import type { renderConcertEnvironmentAsset } from '../stage-kit';
 
 /** Small local test console; button interaction is supplied by the native Node3D API. */
 export function createConcertConsole(context: Node3DGUIContext,

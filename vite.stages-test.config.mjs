@@ -8,6 +8,7 @@ export default env => mergeConfig(normalConfig(env), {
         rollupOptions: { preserveEntrySignatures: 'exports-only', input: {
             index: fileURLToPath(new URL('./index.html', import.meta.url)),
             stageObserver: fileURLToPath(new URL('./tests/stages/browserObserver.ts', import.meta.url)),
+            thumbnailTool: fileURLToPath(new URL('./tests/stages/thumbnailEntry.ts', import.meta.url)),
         } },
     },
 });

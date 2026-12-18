@@ -1,5 +1,13 @@
 # Relais Aya — WAM officiel
 
+## Priorité — publication autonome sur Aya
+
+Aya a explicitement demandé d’intégrer le code Stage Kit dans WAM, puis d’arrêter le test multijoueur et de publier immédiatement. **Le mandat précédent de dépendance npm `file:` vers l’atelier est remplacé.** Les sources sont dans `src/stage-kit`, les imports sont relatifs, la dépendance et le lien externe sont retirés des manifestes/verrous. L’ancien atelier reste conservé et ne sert plus au chargement de WAM. Provenance : révision auteur ea5f7ae ; voir le README du module.
+
+Les 39 tests passent après cette migration, avec TypeScript. Les scripts de test utilisent Playwright déclaré dans WAM et la capture des miniatures utilise le lecteur interne. Les verrous npm et pnpm sont cohérents ; aucune installation fraîche complète n’a été validée sur un autre PC. La tentative de recette instrumentée a atteint le plafond mémoire Node à 2 Go et ne valide pas le multijoueur. Le test multijoueur est **annulé à la demande d’Aya** ; ne pas le présenter comme réussi. La compilation normale autonome était en cours lors de la préparation de publication ; consulter son résultat effectif dans le journal de clôture.
+
+Le README commence par les commandes pour un autre ordinateur : npm ci, npm --prefix server-config ci, npm run all_local. Les corrections de navigation précédentes sont déjà dans e85ccd6 (présent sur origin/Aya avant cette publication). Ne pas confondre code publié sur une branche et site Web déployé.
+
 ## Priorité actuelle — déplacement à taille humaine (18 décembre)
 
 Aya a signalé de mauvaises proportions et demandé de se déplacer, tourner et monter les escaliers à taille humaine. Défaut trouvé : sol à -1.50 m et yeux PC à +1.60 absolu (3.10 m du sol). Corrigé à sol + 1.60 m. Les modèles restent en mètres, musiciens ~1.82 m.

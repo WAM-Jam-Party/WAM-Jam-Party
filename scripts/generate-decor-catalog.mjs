@@ -1,7 +1,7 @@
 // Authoring data only: all geometry and validation come from the ONE Stage Kit.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createPreset, newObject, createConcertAssetDocument, createConcertEnvironmentAsset,
-    defaultLight, validateConcertEnvironmentAsset } from '@aya/stage-kit';
+    defaultLight, validateConcertEnvironmentAsset } from '../src/stage-kit/index.ts';
 import { DECOR_CATALOG } from '../src/decors/catalog.ts';
 import { CONCERT_CATALOG } from '../src/concerts/catalog.ts';
 const root = new URL('../public/assets/', import.meta.url);

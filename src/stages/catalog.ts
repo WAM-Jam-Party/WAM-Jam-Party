@@ -1,4 +1,4 @@
-import { parseStageAsset, type StageAsset } from '@aya/stage-kit';
+import { parseStageAsset, type StageAsset } from '../stage-kit';
 
 /** Stable kinds travel through WAM's normal node/network registry. */
 export const STAGE_CATALOG = [{

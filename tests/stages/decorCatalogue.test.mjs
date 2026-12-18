@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { DECOR_CATALOG, validateCatalogDecor } from '../../src/decors/catalog.ts';
 import { CONCERT_CATALOG } from '../../src/concerts/catalog.ts';
 import { STAGE_CATALOG } from '../../src/stages/catalog.ts';
-import { catalog, validateStageAsset, validateConcertEnvironmentAsset } from '@aya/stage-kit';
+import { catalog, validateStageAsset, validateConcertEnvironmentAsset } from '../../src/stage-kit/index.ts';
 const read = async path => JSON.parse(await readFile(new URL('../../public/assets/' + path, import.meta.url), 'utf8'));
 test('WAM carries every existing workshop object and all six plateaux with distinct stable native kinds', async () => {
     assert.equal(STAGE_CATALOG.length, 6); assert.equal(CONCERT_CATALOG.length, 4);

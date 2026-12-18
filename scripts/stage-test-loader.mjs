@@ -1,4 +1,4 @@
-// Node 24 test adapter. Match Vite/tsconfig: linked Stage Kit uses the HOST Babylon.
+// Node 24 test adapter. Stage Kit sources now live INSIDE this repository.
 // No extra test dependency; no browser application hook is installed.
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -6,9 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 registerHooks({
     resolve(specifier, context, next) {
-        if (specifier === '@aya/stage-kit') {
-            return next(new URL('../hyppolite-publication-aya/packages/stage-kit/src/index.ts', root).href, context);
-        }
+        if (specifier === '@aya/stage-kit') throw new Error('Dépendance externe stage-kit interdite : utiliser src/stage-kit.');
         if (specifier === '@babylonjs/core' || specifier.startsWith('@babylonjs/core/')) {
             const subpath = specifier === '@babylonjs/core' ? 'index' : specifier.slice('@babylonjs/core/'.length);
             return next(new URL(`node_modules/@babylonjs/core/${subpath}${subpath.endsWith('.js') ? '' : '.js'}`, root).href, context);

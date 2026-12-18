@@ -1,4 +1,4 @@
-import type { DecorVideoItem } from '@aya/stage-kit';
+import type { DecorVideoItem } from '../stage-kit';
 type Position = () => readonly number[];
 type Sink = { attachDisplays(items: readonly DecorVideoItem[]): () => void; position?: Position; setTerrainDepthBias?(value: number): void };
 /** Local session registry, owned by Node3DBuilder. Screens borrow an existing concert's three outputs. */

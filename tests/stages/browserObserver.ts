@@ -6,6 +6,8 @@ import { ShopMenuSystem } from '../../src/app/menu/ShopMenuSystem';
 import { InputManager } from '../../src/xr/inputs/InputManager';
 import { HandMenuSystem } from '../../src/app/menu/HandMenuSystem';
 import { MenuSystem } from '../../src/app/menu/MenuSystem';
+import { AvatarSystem } from '../../src/app/social/AvatarSystem';
+import { NetworkManager } from '../../src/network/NetworkManager';
 
 function project(point: Vector3) {
     const scene = SceneManager.getInstance().getScene(), engine = scene.getEngine();
@@ -178,4 +180,30 @@ export function teleportProbe() {
     const ring = scene.getMeshByName('teleport ring');
     return ring ? { enabled: ring.isEnabled(), position: ring.position.asArray(),
         projected: project(ring.position) } : null;
+}
+
+/** Observations only: no player pose or shared document is changed by the probe. */
+export async function multiplayerProbe() {
+    const system = AvatarSystem.getInstance(), network = NetworkManager.getInstance();
+    const provider = network.rooms.room.provider as any;
+    return {
+        playerId: network.playerId, roomName: network.roomName,
+        awarenessPlayers: [...network.rooms.getAwareness().getStates().values()].map(state => state.playerId),
+        webRtcPeers: provider.room?.webrtcConns?.size ?? 0,
+        broadcastPeers: provider.room?.bcConns?.size ?? 0,
+        messagePeers: network.rooms.room.peers.size,
+        avatars: await Promise.all([...system.manager.entries()].map(async ([id, avatar]) => {
+            const value = avatar as any;
+            const defaultHead = value.head?.instances?.default?.mesh;
+            defaultHead?.computeWorldMatrix(true);
+            return { id, playerId: system.manager.getData(id), local: avatar === system.avatar,
+                name: avatar.getName(), head: avatar.getHeadPosition().asArray(),
+                body: await avatar.getState('body_position'),
+                leftHand: await avatar.getState('leftHand_position'),
+                rightHand: await avatar.getState('rightHand_position'),
+                visible: value.root?.isEnabled(),
+                headSize: defaultHead?.getBoundingInfo().boundingBox.extendSizeWorld.scale(2).asArray(),
+            };
+        })),
+    };
 }

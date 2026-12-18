@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-const require = createRequire(new URL('../../../hyppolite-publication-aya/package.json', import.meta.url));
-const { chromium } = require('playwright');
+import { chromium } from 'playwright';
 const base = process.env.WAM_TEST_URL || 'http://127.0.0.1:5173';
 const output = new URL('../../test-results/concerts/', import.meta.url);
 await mkdir(output, { recursive: true });

@@ -10,7 +10,7 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 const B = { NullEngine, Engine, Scene, Vector3, TransformNode, HemisphericLight, MeshBuilder: { CreateGround, CreateBox } };
-import { renderStageAsset, validateStageAsset } from '@aya/stage-kit';
+import { renderStageAsset, validateStageAsset } from '../../src/stage-kit/index.ts';
 import { createStageGui } from '../../src/stages/createStageGui.ts';
 import { loadStageAsset, stageAssetUrl, STAGE_CATALOG } from '../../src/stages/catalog.ts';
 import { stageNodeFactory } from '../../src/node3d/subs/stages/StageN3D.ts';

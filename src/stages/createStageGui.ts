@@ -1,4 +1,4 @@
-import { renderStageAsset, type StageAsset } from '@aya/stage-kit';
+import { renderStageAsset, type StageAsset } from '../stage-kit';
 import type { Node3DGUIContext } from '../node3d/Node3DGUIContext';
 import { normalizeStageGui } from './normalizeStageGui';
 import { uprightFrame } from './constrainFrame';

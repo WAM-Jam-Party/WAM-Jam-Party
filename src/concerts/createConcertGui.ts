@@ -1,4 +1,4 @@
-import { renderConcertEnvironmentAsset, validateConcertEnvironmentAsset, type ConcertEnvironmentAsset, type DecorVideoItem } from '@aya/stage-kit';
+import { renderConcertEnvironmentAsset, validateConcertEnvironmentAsset, type ConcertEnvironmentAsset, type DecorVideoItem } from '../stage-kit';
 import type { Node3DGUIContext } from '../node3d/Node3DGUIContext';
 import type { Node3DFrame } from '../node3d/Node3DHandle';
 import { normalizeStageGui } from '../stages/normalizeStageGui';

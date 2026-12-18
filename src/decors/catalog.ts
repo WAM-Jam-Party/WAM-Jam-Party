@@ -1,4 +1,4 @@
-import { catalog, validateStageAsset, type DecorKind, type LightType } from '@aya/stage-kit';
+import { catalog, validateStageAsset, type DecorKind, type LightType } from '../stage-kit';
 export type DecorCategory = 'Écrans' | 'Structures' | 'Lumières' | 'Ambiance';
 export interface DecorCatalogEntry {
     kind: string; label: string; description: string; file: string; thumbnail: string;

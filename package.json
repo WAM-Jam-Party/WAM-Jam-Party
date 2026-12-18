@@ -24,10 +24,10 @@
     "dts-bundle-generator": "^9.5.1",
     "typedoc": "^0.28.19",
     "typescript": "^5.8.2",
-    "vite": "6.3.4"
+    "vite": "6.3.4",
+    "playwright": "1.65.0"
   },
   "dependencies": {
-    "@aya/stage-kit": "file:../hyppolite-publication-aya/packages/stage-kit",
     "@babylonjs/core": "^8.56.0",
     "@babylonjs/gui": "^8.56.0",
     "@babylonjs/havok": "^1.3.10",

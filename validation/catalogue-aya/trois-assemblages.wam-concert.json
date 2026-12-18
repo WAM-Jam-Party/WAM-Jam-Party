@@ -1,0 +1,1902 @@
+{
+  "format": "wam-concert-project",
+  "version": 1,
+  "name": "Assemblages de concert (3)",
+  "graph": {
+    "nodes": [
+      {
+        "kind": "aya-concert-1",
+        "position": [
+          1.9999990463256836,
+          4.1000468447804455,
+          -0.0009999261237680912
+        ],
+        "rotation": [
+          0,
+          0.7074602331806017,
+          0,
+          0.7067531524288015
+        ],
+        "data": {
+          "concert": {
+            "format": "aya-concert-environment",
+            "version": 1,
+            "stage": {
+              "format": "wam-stage",
+              "version": 2,
+              "name": "Concert 1",
+              "thumbnail": "assets/concerts/concert-1.png",
+              "include": {
+                "stage": true,
+                "performers": true,
+                "audience": true
+              },
+              "content": {
+                "format": "aya-decors",
+                "version": 1,
+                "preset": "festival",
+                "floor": "wood",
+                "objects": [
+                  {
+                    "id": "screen-0",
+                    "kind": "screen",
+                    "position": [
+                      -17,
+                      7,
+                      10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "screen-1",
+                    "kind": "screen",
+                    "position": [
+                      17,
+                      7,
+                      10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "screen-2",
+                    "kind": "screen",
+                    "position": [
+                      0,
+                      7,
+                      15.5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-0",
+                    "kind": "lamp",
+                    "position": [
+                      -6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#ff4066",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-1",
+                    "kind": "lamp",
+                    "position": [
+                      0,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#48ed9d",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-2",
+                    "kind": "lamp",
+                    "position": [
+                      6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#498aff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-gauche",
+                    "kind": "stairs",
+                    "position": [
+                      -8,
+                      0,
+                      2
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-droit",
+                    "kind": "stairs",
+                    "position": [
+                      8,
+                      0,
+                      2
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "regie-locale",
+                    "kind": "booth",
+                    "position": [
+                      11,
+                      0,
+                      -12
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  }
+                ],
+                "audience": {
+                  "layout": "semicircle",
+                  "count": 30,
+                  "radius": 18,
+                  "spacing": 1.6,
+                  "color": "#445b78"
+                }
+              },
+              "kind": "stage",
+              "origin": [
+                0,
+                0,
+                10
+              ]
+            },
+            "cameras": [
+              {
+                "id": 1,
+                "name": "Ensemble frontal",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    -21
+                  ],
+                  "rotation": [
+                    0.06411760041507655,
+                    0,
+                    0,
+                    0.9979423496961197
+                  ]
+                },
+                "fovDegrees": 48,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 2,
+                "name": "Côté gauche",
+                "pose": {
+                  "position": [
+                    -13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    0.49507294877507485,
+                    -0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 3,
+                "name": "Côté droit",
+                "pose": {
+                  "position": [
+                    13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    -0.49507294877507485,
+                    0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 4,
+                "name": "Chanteur",
+                "pose": {
+                  "position": [
+                    0,
+                    3.6,
+                    2.3
+                  ],
+                  "rotation": [
+                    0.10098836407851616,
+                    0,
+                    0,
+                    0.994887606878659
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 5,
+                "name": "Guitariste",
+                "pose": {
+                  "position": [
+                    -7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    0.22924228470720792,
+                    -0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 6,
+                "name": "Bassiste",
+                "pose": {
+                  "position": [
+                    7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    -0.22924228470720792,
+                    0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 7,
+                "name": "Batterie",
+                "pose": {
+                  "position": [
+                    -3,
+                    4.3,
+                    12.7
+                  ],
+                  "rotation": [
+                    0.14540347828537323,
+                    0.5989069000080839,
+                    -0.11171033901363278,
+                    0.7795441961702244
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 8,
+                "name": "Plongée plateau",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    9
+                  ],
+                  "rotation": [
+                    0.6580585475467229,
+                    0,
+                    0,
+                    0.7529667642072241
+                  ]
+                },
+                "fovDegrees": 78,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 9,
+                "name": "Contrechamp public",
+                "pose": {
+                  "position": [
+                    0,
+                    4.5,
+                    14
+                  ],
+                  "rotation": [
+                    4.009762041430054e-18,
+                    0.9978535942202382,
+                    -0.0654843836479515,
+                    6.110091050897482e-17
+                  ]
+                },
+                "fovDegrees": 60,
+                "near": 0.1,
+                "far": 200
+              }
+            ],
+            "routing": [
+              1,
+              2,
+              3
+            ]
+          },
+          "position": {
+            "position": [
+              1.9999990463256836,
+              4.1000468447804455,
+              -0.0009999261237680912
+            ],
+            "rotation": [
+              0,
+              0.7074602331806017,
+              0,
+              0.7067531524288015
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      },
+      {
+        "kind": "aya-concert-orbit",
+        "position": [
+          30.099576950073242,
+          3.942546673119068,
+          1.9709010124206543
+        ],
+        "rotation": [
+          0,
+          -0.0001018550073535683,
+          0,
+          0.9999999948127787
+        ],
+        "data": {
+          "concert": {
+            "format": "aya-concert-environment",
+            "version": 1,
+            "stage": {
+              "format": "wam-stage",
+              "version": 2,
+              "name": "Orbit · assemblage sunset",
+              "thumbnail": "assets/concerts/orbit-sunset.png",
+              "include": {
+                "stage": true,
+                "performers": true,
+                "audience": true
+              },
+              "content": {
+                "format": "aya-decors",
+                "version": 1,
+                "preset": "arena",
+                "floor": "dark",
+                "objects": [
+                  {
+                    "id": "lamp-0",
+                    "kind": "lamp",
+                    "position": [
+                      -6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#ff4066",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-1",
+                    "kind": "lamp",
+                    "position": [
+                      0,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#48ed9d",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-2",
+                    "kind": "lamp",
+                    "position": [
+                      6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#498aff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "auto-orbit-screen",
+                    "kind": "cylinder_screen",
+                    "position": [
+                      0,
+                      7.5,
+                      10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 1
+                  },
+                  {
+                    "id": "auto-orbit-ring",
+                    "kind": "led_ring",
+                    "position": [
+                      0,
+                      10.5,
+                      10
+                    ],
+                    "rotation": [
+                      1.5707963267948966,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      2.5,
+                      2.5,
+                      2.5
+                    ],
+                    "color": "#58eae2",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "regie-locale",
+                    "kind": "booth",
+                    "position": [
+                      15,
+                      0,
+                      -14
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-gauche",
+                    "kind": "stairs",
+                    "position": [
+                      -8,
+                      0,
+                      1
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-droit",
+                    "kind": "stairs",
+                    "position": [
+                      8,
+                      0,
+                      1
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lateral-gauche",
+                    "kind": "screen",
+                    "position": [
+                      -15,
+                      6,
+                      8
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 2
+                  },
+                  {
+                    "id": "lateral-droit",
+                    "kind": "screen",
+                    "position": [
+                      15,
+                      6,
+                      8
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 3
+                  },
+                  {
+                    "id": "jardin-gauche",
+                    "kind": "plant",
+                    "position": [
+                      -14,
+                      0,
+                      -3
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#4cb87c",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "jardin-droit",
+                    "kind": "plant",
+                    "position": [
+                      14,
+                      0,
+                      -3
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#4cb87c",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "portail-entree",
+                    "kind": "neon_arch",
+                    "position": [
+                      0,
+                      0,
+                      -14
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#ffbb80",
+                    "intensity": 3,
+                    "beam": true
+                  }
+                ],
+                "environment": {
+                  "mode": "sunset",
+                  "ground": "grass",
+                  "brightness": 1,
+                  "quality": "performance"
+                },
+                "audience": {
+                  "layout": "semicircle",
+                  "count": 24,
+                  "radius": 18,
+                  "spacing": 1.8,
+                  "color": "#42516c"
+                }
+              },
+              "kind": "stage",
+              "origin": [
+                0,
+                0,
+                10
+              ]
+            },
+            "cameras": [
+              {
+                "id": 1,
+                "name": "Ensemble frontal",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    -21
+                  ],
+                  "rotation": [
+                    0.06411760041507655,
+                    0,
+                    0,
+                    0.9979423496961197
+                  ]
+                },
+                "fovDegrees": 48,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 2,
+                "name": "Côté gauche",
+                "pose": {
+                  "position": [
+                    -13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    0.49507294877507485,
+                    -0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 3,
+                "name": "Côté droit",
+                "pose": {
+                  "position": [
+                    13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    -0.49507294877507485,
+                    0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 4,
+                "name": "Chanteur",
+                "pose": {
+                  "position": [
+                    0,
+                    3.6,
+                    2.3
+                  ],
+                  "rotation": [
+                    0.10098836407851616,
+                    0,
+                    0,
+                    0.994887606878659
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 5,
+                "name": "Guitariste",
+                "pose": {
+                  "position": [
+                    -7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    0.22924228470720792,
+                    -0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 6,
+                "name": "Bassiste",
+                "pose": {
+                  "position": [
+                    7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    -0.22924228470720792,
+                    0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 7,
+                "name": "Batterie",
+                "pose": {
+                  "position": [
+                    -3,
+                    4.3,
+                    12.7
+                  ],
+                  "rotation": [
+                    0.14540347828537323,
+                    0.5989069000080839,
+                    -0.11171033901363278,
+                    0.7795441961702244
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 8,
+                "name": "Plongée plateau",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    9
+                  ],
+                  "rotation": [
+                    0.6580585475467229,
+                    0,
+                    0,
+                    0.7529667642072241
+                  ]
+                },
+                "fovDegrees": 78,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 9,
+                "name": "Contrechamp public",
+                "pose": {
+                  "position": [
+                    0,
+                    4.5,
+                    14
+                  ],
+                  "rotation": [
+                    4.009762041430054e-18,
+                    0.9978535942202382,
+                    -0.0654843836479515,
+                    6.110091050897482e-17
+                  ]
+                },
+                "fovDegrees": 60,
+                "near": 0.1,
+                "far": 200
+              }
+            ],
+            "routing": [
+              1,
+              1,
+              1
+            ]
+          },
+          "position": {
+            "position": [
+              30.099576950073242,
+              3.942546673119068,
+              1.9709010124206543
+            ],
+            "rotation": [
+              0,
+              -0.0001018550073535683,
+              0,
+              0.9999999948127787
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      },
+      {
+        "kind": "aya-concert-prisme",
+        "position": [
+          -30.200441360473633,
+          3.99498852101149,
+          2.058617353439331
+        ],
+        "rotation": [
+          0,
+          -0.0001018550073535683,
+          0,
+          0.9999999948127787
+        ],
+        "data": {
+          "concert": {
+            "format": "aya-concert-environment",
+            "version": 1,
+            "stage": {
+              "format": "wam-stage",
+              "version": 2,
+              "name": "Prisme · nuit néon",
+              "thumbnail": "assets/concerts/prisme-night.png",
+              "include": {
+                "stage": true,
+                "performers": true,
+                "audience": true
+              },
+              "content": {
+                "format": "aya-decors",
+                "version": 1,
+                "preset": "diamond",
+                "floor": "dark",
+                "objects": [
+                  {
+                    "id": "screen-0",
+                    "kind": "screen",
+                    "position": [
+                      0,
+                      7,
+                      15.5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 1
+                  },
+                  {
+                    "id": "lamp-0",
+                    "kind": "lamp",
+                    "position": [
+                      -6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#ff4066",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-1",
+                    "kind": "lamp",
+                    "position": [
+                      0,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#48ed9d",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lamp-2",
+                    "kind": "lamp",
+                    "position": [
+                      6,
+                      9.5,
+                      7
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#498aff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "auto-prism-0",
+                    "kind": "crystals",
+                    "position": [
+                      -13,
+                      0,
+                      10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#e2b9ff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "auto-prism-1",
+                    "kind": "crystals",
+                    "position": [
+                      13,
+                      0,
+                      10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#e2b9ff",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "regie-locale",
+                    "kind": "booth",
+                    "position": [
+                      15,
+                      0,
+                      -14
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-gauche",
+                    "kind": "stairs",
+                    "position": [
+                      -8,
+                      0,
+                      1
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "escalier-droit",
+                    "kind": "stairs",
+                    "position": [
+                      8,
+                      0,
+                      1
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#536476",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "lateral-gauche",
+                    "kind": "screen",
+                    "position": [
+                      -15,
+                      6,
+                      8
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 2
+                  },
+                  {
+                    "id": "lateral-droit",
+                    "kind": "screen",
+                    "position": [
+                      15,
+                      6,
+                      8
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#865bff",
+                    "intensity": 3,
+                    "beam": true,
+                    "videoChannel": 3
+                  },
+                  {
+                    "id": "structure-0",
+                    "kind": "glowstick",
+                    "position": [
+                      -14,
+                      0,
+                      5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#59f0e2",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "structure-1",
+                    "kind": "glowstick",
+                    "position": [
+                      -10,
+                      0,
+                      5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#f74dbd",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "structure-2",
+                    "kind": "glowstick",
+                    "position": [
+                      10,
+                      0,
+                      5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#59f0e2",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "structure-3",
+                    "kind": "glowstick",
+                    "position": [
+                      14,
+                      0,
+                      5
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#f74dbd",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "tapis-accueil",
+                    "kind": "carpet",
+                    "position": [
+                      0,
+                      0.03,
+                      -10
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#b80f34",
+                    "intensity": 3,
+                    "beam": true
+                  },
+                  {
+                    "id": "portail-neon",
+                    "kind": "neon_arch",
+                    "position": [
+                      0,
+                      0,
+                      17
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "color": "#58eae2",
+                    "intensity": 3,
+                    "beam": true
+                  }
+                ],
+                "environment": {
+                  "mode": "night",
+                  "ground": "grass",
+                  "brightness": 1,
+                  "quality": "performance"
+                },
+                "audience": {
+                  "layout": "semicircle",
+                  "count": 24,
+                  "radius": 18,
+                  "spacing": 1.8,
+                  "color": "#42516c"
+                }
+              },
+              "kind": "stage",
+              "origin": [
+                0,
+                0,
+                10
+              ]
+            },
+            "cameras": [
+              {
+                "id": 1,
+                "name": "Ensemble frontal",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    -21
+                  ],
+                  "rotation": [
+                    0.06411760041507655,
+                    0,
+                    0,
+                    0.9979423496961197
+                  ]
+                },
+                "fovDegrees": 48,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 2,
+                "name": "Côté gauche",
+                "pose": {
+                  "position": [
+                    -13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    0.49507294877507485,
+                    -0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 3,
+                "name": "Côté droit",
+                "pose": {
+                  "position": [
+                    13,
+                    4,
+                    1
+                  ],
+                  "rotation": [
+                    0.04065224491547911,
+                    -0.49507294877507485,
+                    0.023197399160932955,
+                    0.8675897942268872
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 4,
+                "name": "Chanteur",
+                "pose": {
+                  "position": [
+                    0,
+                    3.6,
+                    2.3
+                  ],
+                  "rotation": [
+                    0.10098836407851616,
+                    0,
+                    0,
+                    0.994887606878659
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 5,
+                "name": "Guitariste",
+                "pose": {
+                  "position": [
+                    -7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    0.22924228470720792,
+                    -0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 6,
+                "name": "Bassiste",
+                "pose": {
+                  "position": [
+                    7,
+                    3.4,
+                    3.5
+                  ],
+                  "rotation": [
+                    0.06485189067624143,
+                    -0.22924228470720792,
+                    0.015309454668977783,
+                    0.9710859013370933
+                  ]
+                },
+                "fovDegrees": 34,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 7,
+                "name": "Batterie",
+                "pose": {
+                  "position": [
+                    -3,
+                    4.3,
+                    12.7
+                  ],
+                  "rotation": [
+                    0.14540347828537323,
+                    0.5989069000080839,
+                    -0.11171033901363278,
+                    0.7795441961702244
+                  ]
+                },
+                "fovDegrees": 52,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 8,
+                "name": "Plongée plateau",
+                "pose": {
+                  "position": [
+                    0,
+                    9,
+                    9
+                  ],
+                  "rotation": [
+                    0.6580585475467229,
+                    0,
+                    0,
+                    0.7529667642072241
+                  ]
+                },
+                "fovDegrees": 78,
+                "near": 0.1,
+                "far": 200
+              },
+              {
+                "id": 9,
+                "name": "Contrechamp public",
+                "pose": {
+                  "position": [
+                    0,
+                    4.5,
+                    14
+                  ],
+                  "rotation": [
+                    4.009762041430054e-18,
+                    0.9978535942202382,
+                    -0.0654843836479515,
+                    6.110091050897482e-17
+                  ]
+                },
+                "fovDegrees": 60,
+                "near": 0.1,
+                "far": 200
+              }
+            ],
+            "routing": [
+              2,
+              1,
+              1
+            ]
+          },
+          "position": {
+            "position": [
+              -30.200441360473633,
+              3.99498852101149,
+              2.058617353439331
+            ],
+            "rotation": [
+              0,
+              -0.0001018550073535683,
+              0,
+              0.9999999948127787
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      },
+      {
+        "kind": "aya-decor-screen",
+        "position": [
+          -27.19228694085128,
+          1.599998770750445,
+          -21.455269266920272
+        ],
+        "rotation": [
+          6.705577693789949e-8,
+          0.14967690978939435,
+          -1.0151053874207832e-8,
+          0.9887349610864237
+        ],
+        "data": {
+          "decor": {
+            "format": "wam-stage",
+            "version": 2,
+            "name": "Écran",
+            "thumbnail": "assets/decors/screen.png",
+            "include": {
+              "stage": false,
+              "performers": false,
+              "audience": false
+            },
+            "content": {
+              "format": "aya-decors",
+              "version": 1,
+              "preset": "compact",
+              "floor": "dark",
+              "objects": [
+                {
+                  "id": "catalog-screen",
+                  "kind": "screen",
+                  "position": [
+                    0,
+                    1.5,
+                    3
+                  ],
+                  "rotation": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "scale": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "color": "#865bff",
+                  "intensity": 3,
+                  "beam": true,
+                  "videoChannel": 1
+                }
+              ],
+              "environment": {
+                "mode": "day",
+                "ground": "grass",
+                "brightness": 1.1,
+                "quality": "balanced"
+              }
+            },
+            "kind": "decor",
+            "origin": [
+              0,
+              0,
+              3
+            ]
+          },
+          "position": {
+            "position": [
+              -27.19228694085128,
+              1.599998770750445,
+              -21.455269266920272
+            ],
+            "rotation": [
+              6.705577693789949e-8,
+              0.14967690978939435,
+              -1.0151053874207832e-8,
+              0.9887349610864237
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      },
+      {
+        "kind": "aya-decor-cylinder_screen",
+        "position": [
+          -30.1940860748291,
+          1.600000023841858,
+          -29.141382217407227
+        ],
+        "rotation": [
+          0,
+          -0.0001018550073535683,
+          0,
+          0.9999999948127787
+        ],
+        "data": {
+          "decor": {
+            "format": "wam-stage",
+            "version": 2,
+            "name": "Écran cylindrique",
+            "thumbnail": "assets/decors/cylinder_screen.png",
+            "include": {
+              "stage": false,
+              "performers": false,
+              "audience": false
+            },
+            "content": {
+              "format": "aya-decors",
+              "version": 1,
+              "preset": "compact",
+              "floor": "dark",
+              "objects": [
+                {
+                  "id": "catalog-cylinder_screen",
+                  "kind": "cylinder_screen",
+                  "position": [
+                    0,
+                    5,
+                    3
+                  ],
+                  "rotation": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "scale": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "color": "#865bff",
+                  "intensity": 3,
+                  "beam": true,
+                  "videoChannel": 1
+                }
+              ],
+              "environment": {
+                "mode": "day",
+                "ground": "grass",
+                "brightness": 1.1,
+                "quality": "balanced"
+              }
+            },
+            "kind": "decor",
+            "origin": [
+              0,
+              0,
+              3
+            ]
+          },
+          "position": {
+            "position": [
+              -30.1940860748291,
+              1.600000023841858,
+              -29.141382217407227
+            ],
+            "rotation": [
+              0,
+              -0.0001018550073535683,
+              0,
+              0.9999999948127787
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      },
+      {
+        "kind": "aya-decor-plant",
+        "position": [
+          -30.1940860748291,
+          1.600000023841858,
+          -29.141382217407227
+        ],
+        "rotation": [
+          0,
+          -0.0001018550073535683,
+          0,
+          0.9999999948127787
+        ],
+        "data": {
+          "decor": {
+            "format": "wam-stage",
+            "version": 2,
+            "name": "Végétation",
+            "thumbnail": "assets/decors/plant.png",
+            "include": {
+              "stage": false,
+              "performers": false,
+              "audience": false
+            },
+            "content": {
+              "format": "aya-decors",
+              "version": 1,
+              "preset": "compact",
+              "floor": "dark",
+              "objects": [
+                {
+                  "id": "catalog-plant",
+                  "kind": "plant",
+                  "position": [
+                    0,
+                    0,
+                    3
+                  ],
+                  "rotation": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "scale": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "color": "#4cb87c",
+                  "intensity": 3,
+                  "beam": true
+                }
+              ],
+              "environment": {
+                "mode": "day",
+                "ground": "grass",
+                "brightness": 1.1,
+                "quality": "balanced"
+              }
+            },
+            "kind": "decor",
+            "origin": [
+              0,
+              0,
+              3
+            ]
+          },
+          "position": {
+            "position": [
+              -30.1940860748291,
+              1.600000023841858,
+              -29.141382217407227
+            ],
+            "rotation": [
+              0,
+              -0.0001018550073535683,
+              0,
+              0.9999999948127787
+            ],
+            "scale": 1
+          },
+          "locked": false
+        }
+      }
+    ],
+    "connections": []
+  }
+}

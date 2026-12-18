@@ -3,6 +3,7 @@ import * as B from "@babylonjs/core";
 import '@babylonjs/loaders/glTF';
 import { WaveGround } from "../world/ground/WaveGround.ts";
 import { SoundwaveEmitter } from "../world/soundwave/SoundwaveEmitter.ts";
+import { createGroundPause } from '../concerts/createGroundPause';
 
 /** The height of the floor of the world, in meters: the y the player walks on. */
 export const GROUND_HEIGHT = -1.5
@@ -19,6 +20,9 @@ export class SceneManager {
     private readonly utilityLayer
     private readonly shadowGenerator
     private waveGround!: WaveGround
+    private readonly groundPause = createGroundPause(() => this.waveGround.root)
+    acquireStaticConcertGround() { return this.groundPause.acquire() }
+    isConcertGroundStatic() { return this.groundPause.paused() }
     private soundwaveEmitter!: SoundwaveEmitter
     //@ts-ignore
     private ground
@@ -187,15 +191,17 @@ export class SceneManager {
         waveGround.root.scaling.copyFromFloats(groundSize.width, .1, groundSize.depth)
         waveGround.root.position.copyFromFloats(0, GROUND_HEIGHT-.05, 0)
 
-        setInterval(() => {
-            waveGround.update()
+        const waveTick = setInterval(() => {
+            if (!this.groundPause.paused()) waveGround.update()
         }, 50)
 
-        setInterval(()=>{
+        const waveSeed = setInterval(()=>{
+            if (this.groundPause.paused()) return
             const x = Math.floor(Math.random()*30)
             const y = Math.floor(Math.random()*30)
             waveGround.put(x, y, Math.random()*5, Math.random()*5, Math.random()*5)
         },200)
+        this.scene.onDisposeObservable.addOnce(() => { clearInterval(waveTick); clearInterval(waveSeed) })
 
         // Create ground
         const ground = B.MeshBuilder.CreateBox("ground", groundSize, this.scene)

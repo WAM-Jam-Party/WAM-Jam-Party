@@ -1,0 +1,60 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Lumière ponctuelle",
+  "thumbnail": "assets/decors/lamp-point.png",
+  "include": {
+    "stage": false,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "dark",
+    "objects": [
+      {
+        "id": "catalog-lamp",
+        "kind": "lamp",
+        "position": [
+          0,
+          1.5,
+          3
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#ff4066",
+        "intensity": 3,
+        "beam": true,
+        "light": {
+          "type": "point",
+          "range": 24,
+          "angle": 60,
+          "exponent": 2,
+          "groundColor": "#26354b"
+        }
+      }
+    ],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "decor",
+  "origin": [
+    0,
+    0,
+    3
+  ]
+}

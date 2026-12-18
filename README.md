@@ -1,5 +1,23 @@
 # musical-multiverse-vr
 
+## Branche Aya — décors intégrés, installation sur un autre ordinateur
+
+Le code Stage Kit est livré dans **`src/stage-kit`**, avec les modèles JSON et miniatures dans `public/assets`. Il ne faut plus installer `@aya/stage-kit` ni cloner l’atelier d’Aya à côté de WAM.
+
+Utiliser Node.js 24 et récupérer la branche **Aya** de ce dépôt, puis lancer depuis son dossier :
+
+```sh
+npm ci
+npm --prefix server-config ci
+npm run all_local
+```
+
+Ouvrir **https://localhost:5173**, accepter le certificat de développement local si le navigateur le demande, puis **Continue as Guest → Temporary Session → Y → Décors → Concerts**. Les deux serveurs doivent rester lancés. Les rubriques proposent 6 plateaux, 4 concerts et 20 éléments. Chaque ajout conserve les assemblages présents ; les commandes Sauver/Charger concert conservent leur configuration.
+
+Sur PC : déplacements WASD (positions ZQSD sur clavier AZERTY), Maj + souris pour regarder, E pour choisir un outil ; Teleport accepte les marches et plateaux libres. Le point de vue reste à taille humaine. Voir [le guide des concerts](CONCERTS_AYA.md), [le module intégré](src/stage-kit/README.md) et [la recette casque](QUEST_DEMO.md).
+
+Cette branche contient le code de l’interface et de son serveur. GitHub affiche les sources ; l’interface se lance avec les commandes ci-dessus. La présence de la branche ne constitue pas un hébergement public de l’application.
+
 Server Url: https://musical-multiverse-vr.onrender.com/
 Client Url: https://musical-multiverse-vr-1.onrender.com/
 
@@ -24,6 +42,8 @@ Both servers must run for the client to work: the client calls the API through t
 so `npm run all` is the usual way to start.
 
 ### Documentation
+Aya : [première stage dans le catalogue et commandes de test](STAGES_AYA.md), [preuves de recette PC](validation/stages-aya/README.md), [suite : concert complet et console locale](INTEGRATION_CONCERT_COMPLET_SPEC.md).
+
 A contributor walkthrough of the codebase lives in [`docs/`](docs/README.md):
 how the app boots, what every class does, the four wire protocols
 (audio / MIDI / automation / sync), how multiplayer sync works, and

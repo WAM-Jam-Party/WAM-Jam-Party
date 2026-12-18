@@ -1,0 +1,163 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Prisme",
+  "thumbnail": "assets/stages/diamond.png",
+  "include": {
+    "stage": true,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "diamond",
+    "floor": "dark",
+    "objects": [
+      {
+        "id": "screen-0",
+        "kind": "screen",
+        "position": [
+          0,
+          7,
+          15.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#865bff",
+        "intensity": 3,
+        "beam": true
+      },
+      {
+        "id": "lamp-0",
+        "kind": "lamp",
+        "position": [
+          -6,
+          9.5,
+          7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#ff4066",
+        "intensity": 3,
+        "beam": true
+      },
+      {
+        "id": "lamp-1",
+        "kind": "lamp",
+        "position": [
+          0,
+          9.5,
+          7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#48ed9d",
+        "intensity": 3,
+        "beam": true
+      },
+      {
+        "id": "lamp-2",
+        "kind": "lamp",
+        "position": [
+          6,
+          9.5,
+          7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#498aff",
+        "intensity": 3,
+        "beam": true
+      },
+      {
+        "id": "auto-prism-0",
+        "kind": "crystals",
+        "position": [
+          -13,
+          0,
+          10
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#e2b9ff",
+        "intensity": 3,
+        "beam": true
+      },
+      {
+        "id": "auto-prism-1",
+        "kind": "crystals",
+        "position": [
+          13,
+          0,
+          10
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#e2b9ff",
+        "intensity": 3,
+        "beam": true
+      }
+    ],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "stage",
+  "origin": [
+    0,
+    0,
+    10
+  ]
+}

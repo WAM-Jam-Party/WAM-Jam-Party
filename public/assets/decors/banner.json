@@ -1,0 +1,53 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Totem signalétique",
+  "thumbnail": "assets/decors/banner.png",
+  "include": {
+    "stage": false,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "dark",
+    "objects": [
+      {
+        "id": "catalog-banner",
+        "kind": "banner",
+        "position": [
+          0,
+          0,
+          3
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#536476",
+        "intensity": 3,
+        "beam": true
+      }
+    ],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "decor",
+  "origin": [
+    0,
+    0,
+    3
+  ]
+}

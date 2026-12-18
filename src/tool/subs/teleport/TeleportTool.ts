@@ -1,6 +1,6 @@
 
 
-import { AbstractMesh, Color3, CreateCylinder, CreateTorus, CreateTube, FreeCamera, Mesh, Observer, Quaternion, Ray, Scene, StandardMaterial, Vector3, WebXRCamera } from "@babylonjs/core"
+import { AbstractMesh, Color3, CreateCylinder, CreateTorus, CreateTube, FreeCamera, Mesh, Observer, Quaternion, Scene, StandardMaterial, Vector3, WebXRCamera } from "@babylonjs/core"
 import { Tool } from "../../Tool"
 import { ToolKind } from "../../ToolKind"
 import { ToolContext } from "../../ToolContext"
@@ -9,16 +9,16 @@ import { CAMERA_HEIGHT } from "../../../app/platform/PCPlatform"
 import { NetworkManager } from "../../../network/NetworkManager"
 import { Node3DInstance } from "../../../node3d/instance/Node3DInstance"
 import THUMBNAIL_URL from "./thumbnail.png?url"
+import { WorldNavigation } from '../../../navigation/WorldNavigation'
 
 /**
  * Print what the tool reads, on every press of the trigger, and print whatever the reading of the arc
  * throws, once per kind. Left in while the ring is still sometimes seen pinned somewhere it was never
  * sent, since no reasoning has caught that one yet.
  */
-const DEBUG = true
+const DEBUG = false
 
 /** The name of the mesh the arc lands on: the collision floor made by `SceneManager.createGround`. */
-const GROUND_NAME = "ground"
 
 /**
  * How fast the arc leaves the hand, in meters per second, and how fast it falls, in meters per
@@ -104,8 +104,8 @@ interface Landing {
  * The arc is shown at all times rather than only while the trigger is held, so the hand holding it
  * always says where it would go, and the trigger does one thing and nothing else.
  *
- * Only the floor is aimed at. A tool that also landed on the top of the modules would let the player
- * climb on what they are building, which is another gesture than moving about the world.
+ * Authored walkable decks and stair treads also accept landings. Solid scenery
+ * ends the arc and occupied destinations are rejected.
  *
  * Every module offers anchors, one in front of each of its four sides, and an arc landing near one
  * is taken by it. An anchor carries the way the player will face, so arriving in front of a module
@@ -117,6 +117,7 @@ export class TeleportTool implements Tool {
     constructor(context: ToolContext){
         this.#context = context
         this.#scene = context.scene
+        this.#navigation = new WorldNavigation(context.scene)
 
         this.#targetMaterial = TeleportTool.#materialOf(context.scene, "teleport target", TARGET_COLOR)
         this.#missMaterial = TeleportTool.#materialOf(context.scene, "teleport miss", MISS_COLOR)
@@ -162,6 +163,7 @@ export class TeleportTool implements Tool {
     readonly #context: ToolContext
 
     readonly #scene: Scene
+    readonly #navigation: WorldNavigation
 
     readonly #targetMaterial: StandardMaterial
 
@@ -238,6 +240,10 @@ export class TeleportTool implements Tool {
         const point = new Vector3()
         let fallen = -1
         let shown: Landing[] = []
+        let end: Vector3 | null = null
+        this.#navigation.prepare()
+        const camera = this.#scene.activeCamera
+        const height = camera instanceof WebXRCamera ? camera.realWorldHeight : CAMERA_HEIGHT
 
         this.#landing = null
         this.#path[0].copyFrom(origin)
@@ -251,11 +257,17 @@ export class TeleportTool implements Tool {
             )
             this.#path[index].copyFrom(point)
 
-            const met = TeleportTool.#groundBetween(this.#scene, previous, point)
+            const met = this.#navigation.trace(previous, point, height)
             if(met !== null){
-                const anchors = TeleportTool.#anchorsAt(met)
-                this.#landing = anchors.taken ?? { position: met, facing: null }
-                shown = anchors.shown
+                end = met.point
+                if (met.valid) {
+                    // Floor anchors still serve musical modules, never a whole concert's box.
+                    const anchors = Math.abs(met.point.y - GROUND_HEIGHT) < .02
+                        ? TeleportTool.#anchorsAt(met.point) : { taken: null, shown: [] }
+                    this.#landing = anchors.taken && this.#navigation.canStand(anchors.taken.position, height)
+                        ? anchors.taken : { position: met.point, facing: null }
+                    shown = anchors.shown.filter(anchor => this.#navigation.canStand(anchor.position, height))
+                }
                 fallen = index
                 break
             }
@@ -263,7 +275,7 @@ export class TeleportTool implements Tool {
         }
 
         const landing = this.#landing
-        if(landing !== null) for(let index = fallen; index < ARC_POINTS; index++) this.#path[index].copyFrom(landing.position)
+        if(end !== null) for(let index = fallen; index < ARC_POINTS; index++) this.#path[index].copyFrom(landing?.position ?? end)
 
         this.#arc = CreateTube("teleport arc", { path: this.#path, radius: ARC_DIAMETER / 2, tessellation: 6, instance: this.#arc }, this.#scene)
         this.#arc.material = landing === null ? this.#missMaterial
@@ -293,7 +305,7 @@ export class TeleportTool implements Tool {
             ghost.setEnabled(anchor !== undefined)
             if(anchor === undefined) continue
             ghost.position.copyFrom(anchor.position)
-            ghost.position.y = GROUND_HEIGHT + RING_LIFT
+            ghost.position.y += RING_LIFT
         }
     }
 
@@ -304,7 +316,7 @@ export class TeleportTool implements Tool {
         if(landing === null) return
 
         this.#ring.position.copyFrom(landing.position)
-        this.#ring.position.y = GROUND_HEIGHT + RING_LIFT
+        this.#ring.position.y += RING_LIFT
         this.#ring.material = landing.facing === null ? this.#targetMaterial : this.#anchorMaterial
 
         if(landing.facing === null) return
@@ -317,10 +329,8 @@ export class TeleportTool implements Tool {
     /**
      * Take the player where the arc lands, or say with the hand that it lands nowhere.
      *
-     * The player is moved sideways only: the floor of the world is one level everywhere, so nobody
-     * ever rises by teleporting. The desktop camera is then set back to eye height, since nothing
-     * holds it up: it flies where the headset rig falls, and a teleport is a good moment to put the
-     * eyes back where they belong.
+     * The landing is a foot position. Add desktop eye height or the headset's
+     * measured real-world head height; never rescale the XR world or user.
      *
      * Turning is done by adding the turn to what the camera already reads rather than by writing an
      * angle, and the same turn is added whatever the camera is: in a session the angle is the pose of
@@ -338,6 +348,10 @@ export class TeleportTool implements Tool {
         const camera = this.#scene.activeCamera as FreeCamera | null
         if(camera === null) return
 
+        const height = camera instanceof WebXRCamera ? camera.realWorldHeight : CAMERA_HEIGHT
+        this.#navigation.prepare()
+        if (!this.#navigation.canStand(landing.position, height)) return
+
         const head = camera.globalPosition
 
         // The momentum is dropped first, or whatever the player was doing keeps carrying them once
@@ -347,7 +361,7 @@ export class TeleportTool implements Tool {
 
         camera.position.x += landing.position.x - head.x
         camera.position.z += landing.position.z - head.z
-        if(!(camera instanceof WebXRCamera)) camera.position.y = CAMERA_HEIGHT
+        camera.position.y += landing.position.y + height - head.y
 
         if(landing.facing !== null){
             const quaternion = camera.rotationQuaternion
@@ -417,6 +431,7 @@ export class TeleportTool implements Tool {
 
         for(const [, node] of NetworkManager.getInstance().node3d.nodes.entries()){
             if(node.isDisposed || !node.hasBoundingBox) continue
+            if(node.factory.tags.includes('decor')) continue
 
             const anchor = TeleportTool.#anchorOf(node)
             if(anchor === null) continue
@@ -466,27 +481,6 @@ export class TeleportTool implements Tool {
     }
 
 
-    //// READING THE WORLD ////
-    /** Where the floor cuts one segment of the arc, none when that segment stays clear of it. */
-    static #groundBetween(scene: Scene, from: Vector3, to: Vector3): Vector3 | null {
-        const direction = to.subtract(from)
-        const length = direction.length()
-        if(length === 0) return null
-
-        const ray = new Ray(from, direction.scaleInPlace(1 / length), length)
-        const pick = scene.pickWithRay(ray, mesh => TeleportTool.#isGround(mesh))
-        return pick?.hit === true ? pick.pickedPoint : null
-    }
-
-    /**
-     * Is the mesh the floor of the world?
-     * It is asked for by name because the collision floor is invisible, the visible ground being a
-     * decoration laid just under it, so nothing else tells apart the one the player walks on.
-     */
-    static #isGround(mesh: AbstractMesh): boolean {
-        return mesh.name === GROUND_NAME && mesh.isEnabled()
-    }
-
     static #materialOf(scene: Scene, name: string, color: Color3): StandardMaterial {
         const material = new StandardMaterial(name, scene)
         material.diffuseColor = color
@@ -499,8 +493,8 @@ export class TeleportTool implements Tool {
 
 /** The kind of the hand that carries the player. */
 export const TELEPORT_TOOL_KIND: ToolKind = {
-    label: "Teleport (BUGGY)",
-    description: "Lobs an arc onto the floor and rings where it falls. The trigger takes the player to that ring, and an arc landing near a module is taken by it, facing it.",
+    label: "Teleport",
+    description: "Viser le sol, une marche ou un plateau libre, puis appuyer sur la gâchette. Les volumes occupés refusent la destination.",
     thumbnail: THUMBNAIL_URL,
     tags: ["tool", "distance"],
     create: context => new TeleportTool(context),

@@ -3,6 +3,8 @@ import fs from 'fs'
 import path from 'path'
 
 export default defineConfig(({ mode }) => ({
+  // The linked Stage Kit must use WAM's Babylon 8, never the editor's Babylon 9.
+  resolve: { dedupe: ['@babylonjs/core'] },
   server: {
     ...(process.env.HTTPS && {
       https: {

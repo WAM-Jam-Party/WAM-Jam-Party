@@ -2,7 +2,7 @@ import { Node3DInstance } from "../../node3d/instance/Node3DInstance.ts";
 import { Node3D, Node3DFactory, Node3DGUI } from "../../node3d/Node3D";
 import { OscillatorN3DFactory } from "../../node3d/subs/OscillatorN3D.ts";
 import { Node3dManager } from "./Node3dManager.ts";
-import { SceneManager } from "../SceneManager.ts";
+import { SceneManager, GROUND_HEIGHT } from "../SceneManager.ts";
 import { WamInitializer } from "../WamInitializer.ts";
 import { WAMGuiInitCode, examples } from "wam3dgenerator";
 import { Wam3DGeneratorN3DFactory } from "../../node3d/subs/Wam3DGeneratorN3D.ts";
@@ -52,6 +52,13 @@ import { PlaqueN3DFactory } from "../../node3d/subs/PlaqueN3D.ts";
 import { RandomizerN3DFactory } from "../../node3d/subs/RandomizerN3D.ts";
 import { TimerN3DFactory } from "../../node3d/subs/TimerN3D.ts";
 import { ChestN3DFactory } from "../../node3d/subs/chest/ChestN3D.ts";
+import { STAGE_CATALOG, stageAssetUrl } from "../../stages/catalog.ts";
+import { createStageFactory } from "../../stages/createStageFactory.ts";
+import { CONCERT_CATALOG, concertAssetUrl } from '../../concerts/catalog';
+import { createConcertFactory } from '../../concerts/createConcertFactory';
+import { DECOR_CATALOG, decorAssetUrl } from '../../decors/catalog';
+import { createDecorFactory } from '../../decors/createDecorFactory';
+import { ConcertDisplayRegistry } from '../../concerts/ConcertDisplayRegistry';
 
 export type Node3DConfig = { name: string, wam3d: WAMGuiInitCode }
 
@@ -74,6 +81,7 @@ const SERVER_KINDS: string[] = await fetch(`${SERVER_NAME}/api/configs/`).then(r
  * Do not call directly {@link create} to create a Node3D in the shared world, use {@link Node3dManager.addNode3d} instead, which will handle the network synchronization and loading. 
  */
 export class Node3DBuilder {
+    private readonly concertDisplays = new ConcertDisplayRegistry();
 
     /**
      * Some of the valid kinds of Node3D.
@@ -83,6 +91,9 @@ export class Node3DBuilder {
         "hyperkeyboard", "drumplatekit", "automation_controller", "the_cube", "harp", "large_harp", "voice", "gaze", "sequencer12", "sequencer16", "audio_plaque", "superformula", "superformula3d", "fluid_field", "rain_plinko", "ai_composer", "ai_composer_improv", "ai_composer_drums", "ai_composer_basic", "ai_composer_vae",
         "plaque", "randomizer", "chest", "timer",
         "midinetwork", "automationnetwork",
+        ...STAGE_CATALOG.map(entry => entry.kind),
+        ...CONCERT_CATALOG.map(entry => entry.kind),
+        ...DECOR_CATALOG.map(entry => entry.kind),
         ...Object.keys(examples).map(k => `wam3d-${k}`),
         ...SERVER_KINDS.map(k => `server-${k}`),
     ]
@@ -100,6 +111,31 @@ export class Node3DBuilder {
 
     private async createFactories(kind: string): Promise<Node3DFactory<Node3DGUI, Node3D> | null> {
         if (!kind || kind.trim() === "") return null;
+        const concert = CONCERT_CATALOG.find(entry => entry.kind === kind);
+        if (concert) {
+            try {
+                return await createConcertFactory(concert, Node3DInstance.SIZE_MULTIPLIER, GROUND_HEIGHT, () => {
+                    const hidden = new Set<AbstractMesh>();
+                    for (const [, node] of Node3dManager.getInstance().getRegistry().nodes.entries()) {
+                        if (!node.hasBoundingBox) continue;
+                        hidden.add(node.boundingBoxMesh); hidden.add(node.enclosingBox);
+                        // Video node displays must not re-enter a camera feed.
+                        if (node.factory.tags.includes('video')) node.boundingBoxMesh.getChildMeshes().forEach(mesh => hidden.add(mesh));
+                    }
+                    return SceneManager.getInstance().getScene().meshes.filter(mesh => !hidden.has(mesh));
+                }, () => SceneManager.getInstance().acquireStaticConcertGround(), this.concertDisplays);
+            } catch (error) { console.error('[Concerts] Concert indisponible :', error); return null; }
+        }
+        const stage = STAGE_CATALOG.find(entry => entry.kind === kind);
+        if (stage) {
+            try { return await createStageFactory(stage, Node3DInstance.SIZE_MULTIPLIER, GROUND_HEIGHT, this.concertDisplays); }
+            catch (error) { console.error('[Stages] Scène indisponible :', error); return null; }
+        }
+        const decor = DECOR_CATALOG.find(entry => entry.kind === kind);
+        if (decor) {
+            try { return await createDecorFactory(decor, Node3DInstance.SIZE_MULTIPLIER, this.concertDisplays); }
+            catch (error) { console.error('[Décors] Asset indisponible :', error); return null; }
+        }
 
         // Dynamic with the code as kind
         if (kind.startsWith("desc:")) {
@@ -301,8 +337,10 @@ export class Node3DBuilder {
                 const factory = await this.getFactory(kind)
                 if (!factory) return null
 
-                const renderer = await this.renderer.get()
-                const url = await renderer.render(factory)
+                const stage = STAGE_CATALOG.find(entry => entry.kind === kind)
+                const concert = CONCERT_CATALOG.find(entry => entry.kind === kind)
+                const decor = DECOR_CATALOG.find(entry => entry.kind === kind)
+                const url = stage ? stageAssetUrl(stage.thumbnail) : concert ? concertAssetUrl(concert.thumbnail) : decor ? decorAssetUrl(decor.thumbnail) : await (await this.renderer.get()).render(factory)
 
                 const uv = await this.atlas.add(url)
                 return { url, uv }
@@ -352,6 +390,9 @@ export class Node3DBuilder {
             Node3dManager.getInstance().getAudioEngine(),
             (await WamInitializer.getInstance(Node3dManager.getInstance().getAudioContext()).getHostGroupId())[0]
         )
+        const scene = this.shared.scene;
+        const displayObserver = scene.onBeforeRenderObservable.add(() => this.concertDisplays.refresh());
+        scene.onDisposeObservable.addOnce(() => { displayObserver.remove(); this.concertDisplays.dispose(); });
 
     }
 

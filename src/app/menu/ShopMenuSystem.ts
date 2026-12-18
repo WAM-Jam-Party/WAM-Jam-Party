@@ -49,7 +49,10 @@ export class ShopMenuSystem {
                 SceneManager.getInstance().getUtilityLayer().utilityLayerScene,
                 this.options.allowedKinds,
             )
-            this.menu.onItemSelected.add(kind => this.onItemSelected.notifyObservers(kind))
+            this.menu.onItemSelected.add(kind => {
+                if (this.menus.current_menu === this.menu) this.menus.close()
+                this.onItemSelected.notifyObservers(kind)
+            })
             this.menu.onNavigationSelected.add(event => this.onNavigationSelected.notifyObservers(event))
         }
 

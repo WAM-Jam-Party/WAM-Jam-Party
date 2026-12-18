@@ -43,6 +43,7 @@ import { N3DHandleInstance } from "./N3DHandleInstance.ts";
 import { Node3DFrame } from "../Node3DHandle.ts";
 import { Node3DN3DConnectable } from "../tools/connectable/Node3DN3DConnectable.ts";
 import { InputMultiHoverBehavior } from "../../xr/inputs/tools/InputMultiHoverBehavior.ts";
+import { measureFrameBounds } from './utils/measureFrameBounds';
 import { N3DInteractions } from "./N3DInteractions.ts";
 import { N3DText } from "./utils/N3DText.ts";
 
@@ -606,18 +607,22 @@ export class Node3DInstance implements Synchronized {
         // a node the world no longer gives it.
         if(this.bounding_box?.holdable.isDragging) this.onRelease.notifyObservers([])
 
-        this.bounding_box?.dispose()
-
-        // Get bounds
-        const worldBounds = this.boxes
-            .map(it => it.getHierarchyBoundingVectors(true))
-            .reduce((a, b) => ({ min: a.min.minimizeInPlace(b.min), max: a.max.maximizeInPlace(b.max) }))
-
-        const worldSize = worldBounds.max .subtract(worldBounds.min)
-        const worldCenter = worldSize.scale(.5) .addInPlace(worldBounds.min)
+        const previous = this.bounding_box?.boundingBox
+        const frame = previous?.computeWorldMatrix(true).clone() ?? Matrix.Identity()
+        const bounds = measureFrameBounds(this.boxes, frame)
+        if (!bounds) return
+        const worldSize = bounds.size, worldCenter = bounds.center
+        const preserved = previous ? {
+            size: worldSize, position: worldCenter,
+            rotation: (previous.rotationQuaternion ?? Quaternion.FromEulerVector(previous.rotation)).clone(),
+            scale: previous.scaling.clone(),
+        } : undefined
 
         // Create the movable bounding box
         this.root_transform.setParent(null)
+        // The old outer box owns root_box: detach the live GUI BEFORE disposing
+        // it, otherwise a bounds refresh destroys the actual node geometry.
+        this.bounding_box?.dispose()
         this.root_box.dispose()
 
         this.root_box = MeshBuilder.CreateBox('node3d hitbox mesh', {
@@ -626,6 +631,10 @@ export class Node3DInstance implements Synchronized {
             depth: worldSize.z,
         }, this.shared.scene)
         this.root_box.position.copyFrom(worldCenter)
+        if (preserved) {
+            this.root_box.rotationQuaternion = preserved.rotation.clone()
+            this.root_box.scaling.copyFrom(preserved.scale)
+        }
         this.root_box.visibility = 0
         this.root_box.receiveShadows = false
         this.root_box.checkCollisions = false
@@ -634,15 +643,14 @@ export class Node3DInstance implements Synchronized {
         this.root_transform.setParent(this.root_box)
 
         // Resize enclosing box
-        const localSize = this.root_box.getBoundingInfo().boundingBox.extendSize
-        this.enclosing_box!.scaling.set(
-            localSize.x*2,
-            localSize.y*2,
-            localSize.z*2,
-        )
-        this.enclosing_box!.position.copyFrom(this.root_box.position)
+        const enclosing = this.enclosing_box!
+        enclosing.rotationQuaternion ??= Quaternion.Identity()
+        const desired = Matrix.Compose(worldSize.multiply(preserved?.scale ?? Vector3.One()),
+            preserved?.rotation ?? Quaternion.Identity(), worldCenter)
+        desired.multiply(Matrix.Invert(this.root_transform.computeWorldMatrix(true)))
+            .decompose(enclosing.scaling, enclosing.rotationQuaternion, enclosing.position)
 
-        this.bounding_box = new BoundingBox(this.root_box)
+        this.bounding_box = new BoundingBox(this.root_box, preserved)
         this.bounding_box.isLocked = isLocked
 
         // On position change
@@ -718,7 +726,7 @@ export class Node3DInstance implements Synchronized {
             const param = this.parameters.get(id)
             if (param && !param.config.notSynced) param.config.setValue(value)
         }
-        else this.node.setState(key, value)
+        else await this.node.setState(key, value)
     }
 
     public updatePosition(){

@@ -84,6 +84,9 @@ importers:
       dts-bundle-generator:
         specifier: ^9.5.1
         version: 9.5.1
+      playwright:
+        specifier: 1.65.0
+        version: 1.65.0
       typedoc:
         specifier: ^0.28.19
         version: 0.28.19(typescript@5.9.3)
@@ -95,6 +98,20 @@ importers:
         version: 6.3.4(@types/node@22.14.0)(yaml@2.9.0)
 
 packages:
+
+  playwright@1.65.0:
+    resolution:
+      integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==
+    engines:
+      node: ">=20"
+    hasBin: true
+
+  playwright-core@1.65.0:
+    resolution:
+      integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==
+    engines:
+      node: ">=20"
+    hasBin: true
 
   '@babel/helper-string-parser@7.29.7':
     resolution: {integrity: sha512-Pb5ijPrZ89GDH8223L4UP8i6QApWxs04RbPQJTeWDV0/keR2E36MeKnyr6LYmUUvqRRI+Iv87SuF1W6ErINzYw==}
@@ -2288,6 +2305,12 @@ packages:
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
 snapshots:
+
+  playwright@1.65.0:
+    dependencies:
+      playwright-core: 1.65.0
+
+  playwright-core@1.65.0: {}
 
   '@babel/helper-string-parser@7.29.7': {}
 

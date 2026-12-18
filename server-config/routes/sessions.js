@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
 const { getDb } = require('../database');
 const { requireAuth, optionalAuth } = require('../auth');
+const { accessModeOf, participantRole } = require('../roles');
 
 const router = express.Router();
 
@@ -94,7 +95,8 @@ router.get('/project/:projectId', requireAuth, (req, res) => {
 
         const sessions = db.prepare(`
             SELECT s.*,
-                   (SELECT COUNT(*) FROM session_participants sp WHERE sp.session_id = s.id) as participant_count
+                   (SELECT COUNT(*) FROM session_participants sp WHERE sp.session_id = s.id) as participant_count,
+                   (SELECT u.username FROM users u WHERE u.id = s.director_user_id) as director_username
             FROM sessions s WHERE s.project_id = ?
             ORDER BY s.created_at DESC
         `).all(req.params.projectId);
@@ -280,24 +282,23 @@ router.post('/:id/join', optionalAuth, (req, res) => {
         const session = db.prepare('SELECT s.*, p.owner_id FROM sessions s JOIN projects p ON s.project_id = p.id WHERE s.id = ?').get(req.params.id);
         if (!session) return res.status(404).json({ error: 'Session not found' });
 
-        const accessMode = session.access_mode || (session.is_public ? 'open' : 'regulated');
-        let canEdit = accessMode !== 'closed';
+        const accessMode = accessModeOf(session);
+        const isCollaborator = !!(req.user && db.prepare('SELECT 1 FROM authorized_users WHERE session_id = ? AND user_id = ?').get(req.params.id, req.user.userId));
+        const { role, canEdit, isDirector } = participantRole({
+            accessMode,
+            userId: req.user?.userId,
+            ownerId: session.owner_id,
+            isCollaborator,
+            directorId: session.director_user_id,
+        });
 
-        // Access check for private sessions
+        // Access check for private sessions: the owner, their collaborators and the director
         if (!session.is_public) {
             if (!req.user) return res.status(401).json({ error: 'Authentication required for private session' });
             const isOwner = session.owner_id === req.user.userId;
-            const isAuthorized = db.prepare('SELECT 1 FROM authorized_users WHERE session_id = ? AND user_id = ?').get(req.params.id, req.user.userId);
-            if (!isOwner && !isAuthorized) {
+            if (!isOwner && !isCollaborator && !isDirector) {
                 return res.status(403).json({ error: 'Not authorized for this private session' });
             }
-            canEdit = accessMode !== 'closed' && (isOwner || !!isAuthorized);
-        } else if (accessMode === 'regulated') {
-            const isOwner = req.user?.userId === session.owner_id;
-            const isAuthorized = req.user && db.prepare('SELECT 1 FROM authorized_users WHERE session_id = ? AND user_id = ?').get(req.params.id, req.user.userId);
-            canEdit = isOwner || !!isAuthorized;
-        } else if (accessMode === 'closed') {
-            canEdit = false;
         }
 
         // Atomically check capacity and insert participant
@@ -356,6 +357,8 @@ router.post('/:id/join', optionalAuth, (req, res) => {
             sessionLocked: session.is_locked ? true : false,
             sessionMode: accessMode,
             canEdit,
+            role,
+            isDirector,
             isTemporary: !!session.is_temporary,
         };
 
@@ -495,10 +498,17 @@ router.post('/:id/save', (req, res) => {
         }
 
         if (meta?.access_mode === 'regulated') {
-            const owner = db.prepare('SELECT p.owner_id FROM sessions s JOIN projects p ON s.project_id = p.id WHERE s.id = ?').get(req.params.id);
+            const owner = db.prepare('SELECT p.owner_id, s.director_user_id FROM sessions s JOIN projects p ON s.project_id = p.id WHERE s.id = ?').get(req.params.id);
             const participantUser = participant.user_id;
             const isAuthorized = participantUser && db.prepare('SELECT 1 FROM authorized_users WHERE session_id = ? AND user_id = ?').get(req.params.id, participantUser);
-            if (!participantUser || (owner?.owner_id !== participantUser && !isAuthorized)) {
+            const { canEdit } = participantRole({
+                accessMode: 'regulated',
+                userId: participantUser,
+                ownerId: owner?.owner_id,
+                isCollaborator: !!isAuthorized,
+                directorId: owner?.director_user_id,
+            });
+            if (!canEdit) {
                 return res.status(403).json({ error: 'Only designated collaborators can modify this session' });
             }
         }
@@ -710,6 +720,73 @@ router.delete('/:id/collaborators', requireAuth, (req, res) => {
         res.json({ message: 'Collaborator removed' });
     } catch (error) {
         console.error('[Sessions] Remove collaborator error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/** The session with the owner of its project, or an error response already sent */
+function ownedSession(req, res) {
+    const db = getDb();
+    const session = db.prepare('SELECT s.*, p.owner_id FROM sessions s JOIN projects p ON s.project_id = p.id WHERE s.id = ?').get(req.params.id);
+    if (!session) { res.status(404).json({ error: 'Session not found' }); return null; }
+    if (session.owner_id !== req.user.userId) { res.status(403).json({ error: 'Not authorized' }); return null; }
+    return session;
+}
+
+/**
+ * GET /api/sessions/:id/director
+ * The director of a session, null when none is designated. Owner only.
+ */
+router.get('/:id/director', requireAuth, (req, res) => {
+    try {
+        const session = ownedSession(req, res);
+        if (!session) return;
+        const director = session.director_user_id
+            ? getDb().prepare('SELECT id, username FROM users WHERE id = ?').get(session.director_user_id) ?? null
+            : null;
+        res.json({ director });
+    } catch (error) {
+        console.error('[Sessions] Get director error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/sessions/:id/director
+ * Designate the director of a session, replacing the previous one. Owner only.
+ * Body: { username: string }. The owner may designate themselves.
+ */
+router.put('/:id/director', requireAuth, (req, res) => {
+    try {
+        const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+        if (!username) return res.status(400).json({ error: 'username required' });
+        const session = ownedSession(req, res);
+        if (!session) return;
+
+        const db = getDb();
+        const user = db.prepare('SELECT id, username FROM users WHERE username = ?').get(username);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        db.prepare("UPDATE sessions SET director_user_id = ?, updated_at = datetime('now') WHERE id = ?").run(user.id, req.params.id);
+        res.json({ director: user });
+    } catch (error) {
+        console.error('[Sessions] Set director error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/sessions/:id/director
+ * Leave a session without a director. Owner only.
+ */
+router.delete('/:id/director', requireAuth, (req, res) => {
+    try {
+        const session = ownedSession(req, res);
+        if (!session) return;
+        getDb().prepare("UPDATE sessions SET director_user_id = NULL, updated_at = datetime('now') WHERE id = ?").run(req.params.id);
+        res.json({ director: null });
+    } catch (error) {
+        console.error('[Sessions] Remove director error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

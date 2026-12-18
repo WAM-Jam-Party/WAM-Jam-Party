@@ -178,6 +178,7 @@ let onload = async() => {
                             {
                                 tutorial: tutorialMode,
                                 canEdit: connectionInfo.canEdit !== false,
+                                role: connectionInfo.role,
                                 onProgress: (text, progress, detail) => loadingOverlay.update(text, 18 + Math.round(progress * 0.62), detail ?? ''),
                             }
                         )

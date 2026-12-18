@@ -4,12 +4,15 @@ import { Serialization } from '../app/node3d/Serialization.ts';
 import { Node3DInstance } from '../node3d/instance/Node3DInstance.ts';
 import { NetworkManager } from './NetworkManager.ts';
 import { SERVER_NAME } from '../options.ts';
+import { SessionRole, sessionRoleOf } from '../app/role/SessionRole.ts';
 
 export interface SessionConnectionInfo {
     participantId: string;
     sessionName: string;
     maxUsers: number;
     participantNumber: number;
+    /** Musician or spectator, and whether this participant directs the cameras */
+    role: SessionRole;
 }
 
 /**
@@ -47,7 +50,7 @@ export class SessionConnector {
      * Executes the API connection protocol.
      * Returns connection info. Does NOT initialize the CRDT state yet.
      */
-    async connect(): Promise<SessionConnectionInfo & { crdtData?: string; sessionLocked?: boolean; sessionMode?: 'open' | 'regulated' | 'locked'; canEdit?: boolean }> {
+    async connect(): Promise<SessionConnectionInfo & { crdtData?: string; sessionLocked?: boolean; sessionMode?: 'open' | 'regulated' | 'closed'; canEdit?: boolean }> {
         // 1. Join API call
         const joinInfo = await this.api.joinSession(this.sessionId, this.shareToken);
         this.participantId = joinInfo.participantId;
@@ -70,6 +73,7 @@ export class SessionConnector {
             sessionLocked: this.sessionLocked,
             sessionMode: joinInfo.sessionMode,
             canEdit: this.canEdit,
+            role: sessionRoleOf(joinInfo),
         };
     }
 

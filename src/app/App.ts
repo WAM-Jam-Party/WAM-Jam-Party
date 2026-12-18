@@ -36,6 +36,7 @@ import { ToolSystem } from "./tool/ToolSystem.ts";
 import { XRPlatform } from "./platform/XRPlatform.ts";
 import { choosePlatform } from "./platform/menu/PlatformMenu.ts";
 import { AudioLifecycle } from "./AudioLifecycle.ts";
+import { DEFAULT_ROLE, SessionRole, roleAwareness, roleLabel } from "./role/SessionRole.ts";
 
 /**
  * The audio buffer asked of the browser, in seconds. The default ("interactive") gave 4 ms on the
@@ -57,6 +58,9 @@ export class App {
 
     private static instance?: App
 
+    /** What this participant may do in the session, set by {@link start} */
+    public role: SessionRole = DEFAULT_ROLE
+
     public static get(): App {
         if (!App.instance) throw new Error("NewApp not initialized. Create an instance first.")
         return App.instance;
@@ -68,9 +72,10 @@ export class App {
         usercolor: Color3,
         roomName: string,
         doc: Doc,
-        options: { tutorial?: boolean; canEdit?: boolean; onProgress?: (text: string, progress: number, detail?: string) => void } = {},
+        options: { tutorial?: boolean; canEdit?: boolean; role?: SessionRole; onProgress?: (text: string, progress: number, detail?: string) => void } = {},
     ): Promise<void> {
         App.instance = this
+        this.role = options.role ?? DEFAULT_ROLE
         const startedAt = performance.now()
         const totalSteps = 13
         let currentStep = 0
@@ -129,6 +134,10 @@ export class App {
         
         PlayerManager.initialize(participantId)
         await NetworkRoomSystem.initialize(doc, participantId, roomName)
+        // The others learn who is a spectator and who directs, as soon as this participant arrives
+        for (const [field, value] of Object.entries(roleAwareness(this.role))) {
+            NetworkRoomSystem.getInstance().getAwareness().setLocalStateField(field, value)
+        }
         await NetworkManager.initialize(NetworkRoomSystem.getInstance(), options.canEdit !== false)
         
         const transportNetwork = new TransportNetwork(doc, WamTransportManager.getInstance(audioContext))
@@ -221,6 +230,7 @@ export class App {
                 Node3dManager.getInstance(),
                 ShopMenuSystem.getInstance(),
                 options.canEdit !== false,
+                roleLabel(this.role),
             ),
             ContextMenuSystem.initialize(
                 SceneManager.getInstance(),

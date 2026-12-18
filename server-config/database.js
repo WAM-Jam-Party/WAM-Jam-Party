@@ -130,6 +130,19 @@ function initDatabase() {
         console.warn('[Database] Access mode normalization error:', e.message);
     }
 
+    // The user the owner designated to direct the cameras of the session, if any (see roles.js)
+    try {
+        const sessionsInfo = db.prepare('PRAGMA table_info(sessions)').all();
+        if (!sessionsInfo.some(col => col.name === 'director_user_id')) {
+            db.prepare('ALTER TABLE sessions ADD COLUMN director_user_id TEXT REFERENCES users(id) ON DELETE SET NULL').run();
+            console.log('[Database] Added director_user_id column to sessions table');
+        }
+    } catch (e) {
+        if (!e.message.includes('duplicate column name')) {
+            console.warn('[Database] Director migration error (non-critical):', e.message);
+        }
+    }
+
     // Create indexes for performance
     db.exec(`
         CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);

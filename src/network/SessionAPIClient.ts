@@ -7,8 +7,12 @@ export interface JoinResponse {
     maxUsers: number;
     crdtData?: string;
     sessionLocked?: boolean;
-    sessionMode?: 'open' | 'regulated' | 'locked';
+    sessionMode?: 'open' | 'regulated' | 'closed';
     canEdit?: boolean;
+    /** Musician or spectator, see server-config/roles.js */
+    role?: 'musician' | 'spectator';
+    /** Whether the owner designated this participant to direct the cameras */
+    isDirector?: boolean;
     /** Session 100% non persistante (éphémère) → le client ne sauvegarde pas. */
     isTemporary?: boolean;
 }

@@ -99,6 +99,79 @@ export async function showCollaboratorsDialog(target: DialogTarget, api: ApiClie
     }
 }
 
+/**
+ * Show who directs the cameras of a session, and let the owner designate another user or nobody.
+ * The director keeps what a musician may do and also controls the cameras (see server-config/roles.js).
+ */
+export async function showDirectorDialog(target: DialogTarget, api: ApiClient, sessionId: string, onChange?: () => void): Promise<void> {
+    const { content, close } = target;
+    content.innerHTML = `
+        <h2 class="wj-modal-title">Director</h2>
+        <p class="wj-modal-text" id="wj-director-current">Loading...</p>
+        <div class="wj-form-group">
+            <label class="wj-label" for="wj-director-username">Designate a director</label>
+            <input class="wj-input" type="text" id="wj-director-username" placeholder="Username, yours included" />
+        </div>
+        <div class="wj-error" id="wj-director-error"></div>
+        <div class="wj-modal-actions">
+            <button class="wj-btn wj-btn-secondary" id="wj-director-close">Close</button>
+            <button class="wj-btn wj-btn-secondary" id="wj-director-remove">Remove director</button>
+            <button class="wj-btn wj-btn-primary" id="wj-director-submit">Designate</button>
+        </div>
+    `;
+    const current = content.querySelector('#wj-director-current') as HTMLElement;
+    const usernameInput = content.querySelector('#wj-director-username') as HTMLInputElement;
+    const errorEl = content.querySelector('#wj-director-error') as HTMLElement;
+    const removeButton = content.querySelector('#wj-director-remove') as HTMLButtonElement;
+
+    const show = (director: DirectorInfo | null) => {
+        current.innerHTML = director
+            ? `Current director: <strong>${escapeHtml(director.username)}</strong>`
+            : 'No director: nobody controls the cameras.';
+        removeButton.disabled = !director;
+    };
+    const fail = (e: unknown, fallback: string) => {
+        errorEl.textContent = e instanceof ApiError ? e.message : fallback;
+        errorEl.classList.add('wj-visible');
+    };
+    const change = async (request: Promise<{ director: DirectorInfo | null }>, fallback: string) => {
+        errorEl.classList.remove('wj-visible');
+        try {
+            show((await request).director);
+            usernameInput.value = '';
+            onChange?.();
+        } catch (e) {
+            fail(e, fallback);
+        }
+    };
+
+    content.querySelector('#wj-director-close')?.addEventListener('click', close);
+    removeButton.addEventListener('click', () => {
+        void change(api.request('DELETE', `/sessions/${sessionId}/director`), 'Failed to remove the director');
+    });
+    content.querySelector('#wj-director-submit')?.addEventListener('click', () => {
+        const username = usernameInput.value.trim();
+        if (!username) {
+            usernameInput.focus();
+            return;
+        }
+        void change(api.request('PUT', `/sessions/${sessionId}/director`, { username }), 'Failed to designate the director');
+    });
+
+    try {
+        show((await api.request<{ director: DirectorInfo | null }>('GET', `/sessions/${sessionId}/director`)).director);
+        usernameInput.focus();
+    } catch (e) {
+        current.textContent = '';
+        fail(e, 'Failed to load the director');
+    }
+}
+
+export interface DirectorInfo {
+    id: string;
+    username: string;
+}
+
 function escapeHtml(str: string): string {
     const div = document.createElement('div');
     div.textContent = str;

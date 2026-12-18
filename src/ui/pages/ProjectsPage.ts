@@ -1,14 +1,14 @@
 import { ApiClient, ApiError } from '../../auth/ApiClient.ts';
 import { HashRouter } from '../../router/HashRouter.ts';
 import { ROUTES } from '../../router/routes.ts';
-import { showCollaboratorsDialog, showInviteDialog, type DialogTarget } from './SessionDialogs.ts';
+import { showCollaboratorsDialog, showDirectorDialog, showInviteDialog, type DialogTarget } from './SessionDialogs.ts';
 
 interface ProjectInfo {
     id: string;
     name: string;
     description: string;
     session_count: number;
-        sessions?: Array<{ id: string; name: string; is_public: number; is_locked?: number; access_mode?: 'open' | 'regulated' | 'closed'; created_at: string }>;
+        sessions?: Array<{ id: string; name: string; is_public: number; is_locked?: number; access_mode?: 'open' | 'regulated' | 'closed'; director_username?: string | null; created_at: string }>;
 }
 
 /**
@@ -211,7 +211,7 @@ export class ProjectsPage {
                             <div class="wj-session-item" data-session-id="${s.id}" style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:var(--bg-hover); border-radius:4px; margin-bottom:8px; cursor:pointer;">
                                 <div style="flex:1; overflow:hidden;">
                                     <div style="font-weight:500; color:var(--text-primary);">${this.escapeHtml(s.name)}</div>
-                                    <div style="font-size:12px; color:var(--text-secondary);">${s.is_public ? 'Public' : 'Private'} • ${this.accessModeLabel(s.access_mode)}${s.is_locked ? ' • Locked (not saved)' : ''}</div>
+                                    <div style="font-size:12px; color:var(--text-secondary);">${s.is_public ? 'Public' : 'Private'} • ${this.accessModeLabel(s.access_mode)}${s.is_locked ? ' • Locked (not saved)' : ''}${s.director_username ? ` • Director: ${this.escapeHtml(s.director_username)}` : ''}</div>
                                 </div>
                                 <div style="display:flex; gap:6px; margin-left:12px;">
                                     <button class="wj-btn wj-btn-mini wj-btn-rename-session" data-session-id="${s.id}" data-session-name="${this.escapeHtml(s.name)}" title="Rename session" style="background:#333; color:#fff; border:none;">Rename</button>
@@ -221,6 +221,7 @@ export class ProjectsPage {
                                     <button class="wj-btn wj-btn-mini wj-btn-delete-session" data-session-id="${s.id}" title="Delete session" style="background:#dc3545; color:#fff; border:none;">Delete</button>
                                     <button class="wj-btn wj-btn-mini wj-btn-invite" data-session-id="${s.id}" title="Invite collaborator" style="background:#333; color:#fff; border:none;">Invite</button>
                                     <button class="wj-btn wj-btn-mini wj-btn-collaborators" data-session-id="${s.id}" title="Manage collaborators" style="background:#333; color:#fff; border:none;">Collaborators</button>
+                                    <button class="wj-btn wj-btn-mini wj-btn-director" data-session-id="${s.id}" title="Designate who directs the cameras" style="background:#333; color:#fff; border:none;">Director</button>
                                     <button class="wj-btn wj-btn-mini wj-btn-open-session" data-session-id="${s.id}" title="Open session" style="background:#333; color:#fff; border:none; padding:4px 8px;">Open</button>
                                 </div>
                             </div>
@@ -349,6 +350,15 @@ export class ProjectsPage {
                     e.stopPropagation();
                     const sessionId = (btn as HTMLElement).dataset.sessionId;
                     if (sessionId) showCollaboratorsDialog(this.openSessionDialog(el), this.api, sessionId);
+                });
+            });
+
+            listEl.querySelectorAll('.wj-btn-director').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const sessionId = (btn as HTMLElement).dataset.sessionId;
+                    if (sessionId) showDirectorDialog(this.openSessionDialog(el), this.api, sessionId, () => void this.loadProjects(el));
                 });
             });
 

@@ -50,7 +50,9 @@ export class HandMenuSystem {
         readonly nodeManager: Node3dManager,
         readonly shopMenu: ShopMenuSystem,
         readonly canEdit = true,
-    ){            
+        /** The role of this participant, shown at the top of the menu */
+        readonly roleLabel = "",
+    ){
         // Pointer and selector
         this.pointer = inputs.left.pointer
 
@@ -105,6 +107,9 @@ export class HandMenuSystem {
 
     updateMenu(){
         const buttons = [] as ChoiceMenuButton[]
+
+        // Who this participant is in the session
+        if (this.roleLabel) buttons.push({ label: this.roleLabel, color: "#ffffff" })
 
         // Play/Stop
         if(this.wamTransport.isPlaying) buttons.push({ label: "⏸ Stop", color: "#FF6666", click: ()=>{

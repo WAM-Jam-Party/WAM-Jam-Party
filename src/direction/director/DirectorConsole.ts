@@ -11,6 +11,10 @@ import { CameraCatalog } from "../regie/src/application/commands/cameraCatalog.t
 import { DirectorPanel } from "../regie/src/application/commands/directorPanel.ts";
 import type { DirectorPanelView } from "../regie/src/application/commands/directorPanel.ts";
 import type { PreparedRouting, RoutingRenderPort } from "../regie/src/application/ports/routing.ts";
+import type { PreparedTransition, TransitionDriver } from "../regie/src/application/ports/transition.ts";
+import type { TransitionPlan } from "../regie/src/domain/direction/transitionPlan.ts";
+import type { DirectionScreens } from "../DirectionScreens.ts";
+import type { FeedQuality } from "../regie/src/domain/rendering/feedQuality.ts";
 import type { RoutingTable } from "../regie/src/domain/direction/screenRouting.ts";
 import type { DirectionNetwork } from "../DirectionNetwork.ts";
 import type { DirectionView } from "../DirectionView.ts";
@@ -27,15 +31,22 @@ export interface DirectorConsoleHost {
     observer(): B.Camera | null
     /** Stops and gives back the director's movements and pointers while a gesture is under way. */
     readonly navigation: EditingNavigation
+    /** The screens of this computer, which the console drives from now on. */
+    readonly screens: DirectionScreens
+    /** Resolves once nothing else drives the screens any more. */
+    readonly handedOver: Promise<void>
 }
 
 /**
  * The director's console: the commands of the VirtualCam director, unchanged, run on the director's computer.
  *
  * The camera registry, the routing director, the camera editor, the catalog and the panel are the director's own
- * classes. Their state is published into the session, where everyone sees it:
+ * classes, and so are the routing renderer and the passage engine they drive on this computer's screens
+ * (DirectionScreens). Their state is published into the session, where everyone sees it:
  * - the cameras of the registry, as they are added, moved and removed;
- * - the routes, when DIFFUSER puts them on air (the routing port of the director, implemented here).
+ * - the routes of a cut, once it is on the director's screens;
+ * - a passage (effect, sequence, travel): its plan as soon as it starts, so that everyone plays it at the same
+ *   time, then its end, which puts its routes on air, or its cancellation.
  *
  * It is built when the director opens the console, so it starts from the set up the session already has.
  */
@@ -68,16 +79,8 @@ export class DirectorConsole {
         this.registry = registryFrom(start)
         this.published = camerasKey(this.registry.snapshot().cameras)
 
-        const renderer: RoutingRenderPort = {
-            prepare: async (routes: RoutingTable): Promise<PreparedRouting> => ({
-                commit: async () => { if (!this.seeding && !this.disposed) this.network.setRouting(routes) },
-                complete: () => undefined,
-                rollback: () => undefined,
-            }),
-            dispose: () => undefined,
-        }
         const screens = start.screens.map(({ id, name }) => ({ id, name }))
-        this.director = new RoutingDirector(this.registry, renderer, undefined, () => this.editor.snapshot().dragging, undefined, undefined, screens)
+        this.director = new RoutingDirector(this.registry, this.publishedCuts(host.screens), this.publishedPassages(host.screens.driver), () => this.editor.snapshot().dragging, undefined, undefined, screens)
         this.editor = new CameraEditor(this.registry, host.navigation, id => this.director.isCameraLocked(id))
         this.unsubscribe.push(this.director.subscribe(() => this.editor.refreshAvailability()))
         this.catalog = new CameraCatalog({
@@ -102,7 +105,7 @@ export class DirectorConsole {
         }))
         this.view.setCamerasPickable(true)
 
-        this.ready = this.loadRoutes(start.routing).finally(() => { this.seeding = false })
+        this.ready = host.handedOver.then(() => this.loadRoutes(this.network.snapshot().routing)).finally(() => { this.seeding = false })
     }
 
     /** The cameras the director sees: those of the registry, ahead of the session while a camera is dragged. */
@@ -156,6 +159,17 @@ export class DirectorConsole {
         else this.panel.announce(`C${id} supprimée.`, false)
     }
 
+    /**
+     * « Qualité vidéo » of the VirtualCam director: the size of the cameras' images on the screens, refused during
+     * a passage. Everyone's screens follow.
+     */
+    setQuality(quality: FeedQuality): Promise<void> {
+        return this.director.changeQuality(async () => {
+            await this.host.screens.renderer.setQuality(quality)
+            this.network.setQuality(quality)
+        })
+    }
+
     /** Selects a camera clicked in the world, as a click on its case does in the VirtualCam director. */
     pickCamera(id: CameraId): void {
         if (this.registry.has(id)) this.registry.pick(id)
@@ -172,6 +186,49 @@ export class DirectorConsole {
         this.director.dispose()
         this.view.showAids(null)
         this.view.setCamerasPickable(false)
+    }
+
+    /** The routing renderer of the screens; a cut is published once the director's screens show it. */
+    private publishedCuts(screens: DirectionScreens): RoutingRenderPort {
+        return {
+            prepare: async (routes: RoutingTable, signal?: AbortSignal): Promise<PreparedRouting> => {
+                const prepared = await screens.renderer.prepare(routes, signal)
+                return {
+                    commit: () => prepared.commit(),
+                    complete: () => {
+                        prepared.complete()
+                        if (!this.seeding && !this.disposed) this.network.setRouting(routes)
+                    },
+                    rollback: () => prepared.rollback(),
+                }
+            },
+            // The screens outlive the console
+            dispose: () => undefined,
+        }
+    }
+
+    /** The passage engine of the screens; a passage is published when it starts, then when it ends. */
+    private publishedPassages(driver: TransitionDriver): TransitionDriver {
+        const network = this.network
+        return {
+            supportedModes: driver.supportedModes,
+            sample: () => driver.sample(),
+            nextSample: signal => driver.nextSample(signal),
+            async prepare(plan: TransitionPlan, signal: AbortSignal): Promise<PreparedTransition> {
+                const id = crypto.randomUUID()
+                // Everyone prepares it at the same time as the director
+                network.startPassage(id, plan)
+                let prepared: PreparedTransition
+                try { prepared = await driver.prepare(plan, signal) }
+                catch (error) { network.endPassage(id, "cancelled"); throw error }
+                return {
+                    render: frame => prepared.render(frame),
+                    commit: () => prepared.commit(),
+                    complete: () => { prepared.complete(); network.endPassage(id, "done") },
+                    rollback: () => { prepared.rollback(); network.endPassage(id, "cancelled") },
+                }
+            },
+        }
     }
 
     /** Puts on air what the session already shows, camera by camera, without publishing it again. */

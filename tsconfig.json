@@ -21,5 +21,7 @@
 
     "types": ["vite/client"],
   },
-  "include": ["src"]
+  "include": ["src"],
+  /* The receiver service of the vendored director runs under Node: checked by tsconfig.regie.json */
+  "exclude": ["src/direction/regie/server"]
 }

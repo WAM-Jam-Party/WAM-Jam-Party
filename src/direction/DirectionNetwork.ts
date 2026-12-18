@@ -5,6 +5,34 @@ import {
   removeCamera, routeScreens, updateCamera,
 } from './domain/directionState.ts';
 import type { DirectionSnapshot } from './domain/directionState.ts';
+import type { TransitionPlan } from './regie/src/domain/direction/transitionPlan.ts';
+import type { FeedQuality } from './regie/src/domain/rendering/feedQuality.ts';
+
+/**
+ * A passage put on air by the director: the plan of the VirtualCam director, as it captured it (sources,
+ * effect, sequence, travel path), so that everyone plays the same passage on their own screens.
+ * `running` while it plays, then `done` (the routing is the plan's) or `cancelled` (the routing is unchanged).
+ */
+export interface Passage {
+  readonly id: string;
+  readonly plan: TransitionPlan;
+  readonly state: 'running' | 'done' | 'cancelled';
+}
+
+/** Longest passage accepted from the document: the director's own limits stay far below. */
+const MAX_PASSAGE_MS = 120_000;
+
+function readPassage(value: unknown): Passage | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const passage = JSON.parse(value) as Passage;
+    const plan = passage?.plan;
+    if (typeof passage.id !== 'string' || !['running', 'done', 'cancelled'].includes(passage.state)) return null;
+    if (!plan || typeof plan !== 'object' || !Array.isArray(plan.steps) || typeof plan.after !== 'object' || typeof plan.settings?.mode !== 'string') return null;
+    if (!Number.isFinite(plan.totalMs) || plan.totalMs < 0 || plan.totalMs > MAX_PASSAGE_MS) return null;
+    return passage;
+  } catch { return null; }
+}
 
 /**
  * The direction set up, shared by everyone in the session through the Yjs document, next to the instruments.
@@ -22,6 +50,9 @@ const STATE = 'direction';
 const CAMERAS = 'direction.cameras';
 const SCREENS = 'direction.screens';
 const ROUTING = 'direction.routing';
+/** Live keys of the `direction` map, never saved with the session. */
+const PASSAGE = 'passage';
+const QUALITY = 'quality';
 
 interface DirectionMaps {
   state: Y.Map<unknown>;
@@ -84,6 +115,12 @@ export function restoreDirection(doc: Y.Doc, saved: unknown): boolean {
   if (!snapshot) return false;
   doc.transact(() => writeMaps(mapsOf(doc), snapshot));
   return true;
+}
+
+function withRouting(snapshot: DirectionSnapshot, routing: Readonly<Record<number, CameraId | null>>): DirectionSnapshot {
+  const next = { ...snapshot.routing };
+  for (const screen of snapshot.screens) if (screen.id in routing) next[screen.id] = routing[screen.id] ?? null;
+  return { ...snapshot, routing: readRouting(next, snapshot.screens, snapshot.cameras) };
 }
 
 export class DirectionNetwork {
@@ -160,11 +197,42 @@ export class DirectionNetwork {
 
   /** Publishes the routing the director has just put on air, screen by screen. */
   setRouting(routing: Readonly<Record<number, CameraId | null>>): void {
-    this.change('route the screens', (snapshot) => {
-      const next = { ...snapshot.routing };
-      for (const screen of snapshot.screens) if (screen.id in routing) next[screen.id] = routing[screen.id] ?? null;
-      return { ...snapshot, routing: readRouting(next, snapshot.screens, snapshot.cameras) };
+    this.change('route the screens', (snapshot) => withRouting(snapshot, routing));
+  }
+
+  /** The passage on air, or the last one played; null when there was none or it cannot be read. */
+  passage(): Passage | null {
+    return readPassage(this.maps.state.get(PASSAGE));
+  }
+
+  /** Starts a passage for everyone: each participant plays `plan` on their own screens. */
+  startPassage(id: string, plan: TransitionPlan): void {
+    if (!this.canDirect) throw new Error('Only the director may start a passage.');
+    this.maps.state.set(PASSAGE, JSON.stringify({ id, plan, state: 'running' } satisfies Passage));
+  }
+
+  /**
+   * Ends the passage `id`: `done` puts its routing on air in the same change, so that nobody sees the routing
+   * before the end of the passage; `cancelled` leaves the routing as it was.
+   */
+  endPassage(id: string, state: 'done' | 'cancelled'): void {
+    if (!this.canDirect) throw new Error('Only the director may end a passage.');
+    const passage = this.passage();
+    if (!passage || passage.id !== id || passage.state !== 'running') return;
+    this.doc.transact(() => {
+      if (state === 'done') writeMaps(this.maps, withRouting(this.snapshot(), passage.plan.after));
+      this.maps.state.set(PASSAGE, JSON.stringify({ ...passage, state } satisfies Passage));
     });
+  }
+
+  /** Quality of the screens' images, the same for everyone (« Qualité vidéo » of the director). */
+  quality(): FeedQuality {
+    return this.maps.state.get(QUALITY) === 'reduced' ? 'reduced' : 'standard';
+  }
+
+  setQuality(quality: FeedQuality): void {
+    if (!this.canDirect) throw new Error('Only the director may change the video quality.');
+    if (this.quality() !== quality) this.maps.state.set(QUALITY, quality);
   }
 
   private change(action: string, apply: (snapshot: DirectionSnapshot) => DirectionSnapshot): void {

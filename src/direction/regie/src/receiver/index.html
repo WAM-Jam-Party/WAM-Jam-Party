@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>Projection — récepteur</title>
+  </head>
+  <body>
+    <main id="receiver">
+      <video id="video" playsinline muted autoplay disablepictureinpicture aria-label="Projection reçue"></video>
+      <section id="panel" aria-live="polite">
+        <h1>Récepteur de projection</h1>
+        <p id="message">Saisir le code à six chiffres affiché par le réalisateur.</p>
+        <form id="code-form" autocomplete="off">
+          <label for="code">Code</label>
+          <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required aria-describedby="message" />
+          <button type="submit">Se connecter</button>
+        </form>
+        <div id="actions">
+          <button type="button" id="show" hidden>Afficher</button>
+          <button type="button" id="reconnect" hidden>Reconnecter</button>
+          <button type="button" id="restart" hidden>Saisir un nouveau code</button>
+        </div>
+        <p class="note">Ce récepteur affiche uniquement l’image de projection, sans son, reçue directement sur le réseau local (aucun service Internet) ; il ne commande pas la régie.</p>
+      </section>
+      <button type="button" id="fullscreen" hidden>Plein écran</button>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

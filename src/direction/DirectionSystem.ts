@@ -4,6 +4,8 @@ import type { SessionRole } from "../app/role/SessionRole.ts";
 import { InputManager } from "../xr/inputs/InputManager.ts";
 import { DirectionNetwork } from "./DirectionNetwork.ts";
 import { DirectionView } from "./DirectionView.ts";
+import { DirectionScreens } from "./DirectionScreens.ts";
+import { DirectionFollower } from "./DirectionFollower.ts";
 import { createCameraGizmos } from "./director/CameraGizmos.ts";
 import { DirectorConsole } from "./director/DirectorConsole.ts";
 import { PanelOverlay, installDirectorStyle } from "./director/PanelOverlay.ts";
@@ -24,6 +26,10 @@ export class DirectionSystem {
 
     readonly network: DirectionNetwork
     readonly view: DirectionView
+    /** The screens of this computer, driven by the director's routing and passage engine. */
+    readonly screens: DirectionScreens
+    /** Plays what the director puts on air, until this participant's own console drives the screens. */
+    private follower: DirectionFollower | null
     private readonly scene: B.Scene
     private readonly unsubscribe: Array<() => void> = []
     private console: DirectorConsole | null = null
@@ -36,6 +42,8 @@ export class DirectionSystem {
         this.network = new DirectionNetwork(doc, role.isDirector)
         this.view = new DirectionView(scene, groundHeight)
         this.unsubscribe.push(this.network.subscribe(() => this.render()))
+        this.screens = new DirectionScreens(scene, this.view, document)
+        this.follower = new DirectionFollower(this.network, this.screens)
         if (role.isDirector) this.createHeader(document)
         scene.onDisposeObservable.addOnce(() => this.dispose())
     }
@@ -66,6 +74,8 @@ export class DirectionSystem {
                 suspend: () => { InputManager.getInstance().pointer.disableFor(GESTURE); InputManager.getInstance().movement.disableFor(GESTURE) },
                 resume: () => { InputManager.getInstance().pointer.enableFor(GESTURE); InputManager.getInstance().movement.enableFor(GESTURE) },
             },
+            screens: this.screens,
+            handedOver: this.handOver(),
         }, overlay)
         overlay.connect({
             activate: id => director.panel.activate(id),
@@ -79,6 +89,22 @@ export class DirectionSystem {
         return director
     }
 
+    /** Stops following the session: from now on the director's console drives the screens. */
+    private handOver(): Promise<void> {
+        const follower = this.follower
+        this.follower = null
+        if (!follower) return Promise.resolve()
+        follower.dispose()
+        return follower.settled()
+    }
+
+    /** What the screens of this computer are doing, for checks. */
+    screensState(): { onAir: number[], following: boolean, playing: string | null, phase: string | null } {
+        const state = this.follower?.state()
+        const phase = this.console?.director.transitionSnapshot().phase ?? state?.phase ?? null
+        return { onAir: this.screens.camerasOnAir(), following: !!this.follower, playing: state?.playing ?? null, phase }
+    }
+
     /** Opens or closes the console's panel over the view. */
     toggleConsole(): boolean {
         const director = this.directorConsole()
@@ -90,8 +116,10 @@ export class DirectionSystem {
 
     dispose(): void {
         this.unsubscribe.forEach(remove => remove())
+        this.follower?.dispose()
         this.gizmos?.dispose()
         this.console?.dispose()
+        this.screens.dispose()
         this.overlay?.dispose()
         this.header?.remove()
         this.view.dispose()

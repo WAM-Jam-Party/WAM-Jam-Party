@@ -4,14 +4,7 @@ import { stageLayout } from "./regie/packages/stage-kit/src/domain/concert/conce
 import type { DirectionSnapshot } from "./domain/directionState.ts";
 import { screenSurfaceOffset } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
 import type { ScreenDefinition } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
-import { routingSources } from "./regie/src/domain/direction/screenRouting.ts";
 import { frustumSegments } from "./regie/src/domain/cameras/frustumSegments.ts";
-
-/** Size of the image a camera sends to the screens, 16:9 like the screens. */
-export const FEED_WIDTH = 640
-export const FEED_HEIGHT = 360
-/** A feed is drawn every other frame: half the cost, still fluid on a screen. */
-export const FEED_REFRESH_RATE = 2
 
 /**
  * Turn of the director's stage in the world. Its audience stands towards -z; turned by -90°, it stands
@@ -27,6 +20,19 @@ const CAMERA_HELPER = "camera-helper"
 const VIDEO_SURFACE = "video-surface"
 const NOT_FILMED = new Set([CAMERA_HELPER, VIDEO_SURFACE])
 
+/**
+ * What a capture camera films in WAM: the VirtualCam director only films the meshes of its concert, marked as
+ * such; here the concert is the whole world, so everything is filmed but the screens and the cameras.
+ */
+export function isFilmedInWam(metadata: unknown): boolean {
+    return !NOT_FILMED.has((metadata as { category?: string } | null)?.category ?? "")
+}
+
+/** What the general projection films: the screens too, as in the VirtualCam director, never the cameras. */
+export function isProjectedInWam(metadata: unknown): boolean {
+    return (metadata as { category?: string } | null)?.category !== CAMERA_HELPER
+}
+
 interface CameraRig {
     readonly root: B.TransformNode
     readonly camera: B.FreeCamera
@@ -36,7 +42,8 @@ interface CameraRig {
     shown: string
 }
 
-interface ScreenSurface {
+export interface ScreenSurface {
+    readonly definition: ScreenDefinition
     readonly frame: B.Mesh
     readonly surface: B.Mesh
     readonly material: B.StandardMaterial
@@ -51,14 +58,14 @@ interface ScreenSurface {
  * centred on z = 10, audience towards -z. Here that stage floor is the floor of the world, centred on the origin,
  * and turned so that the audience stands in front of the musicians (STAGE_YAW).
  *
- * At most one render target per camera on air, shared by every screen showing it, and freed when no screen does.
+ * What each screen shows is not decided here: the routing of the VirtualCam director (DirectionScreens) sets the
+ * picture of each screen, from the capture cameras this view holds.
  */
 export class DirectionView {
     private readonly scene: B.Scene
     private readonly root: B.TransformNode
     private readonly rigs = new Map<number, CameraRig>()
     private readonly screens = new Map<number, ScreenSurface>()
-    private readonly feeds = new Map<number, B.RenderTargetTexture>()
     private readonly shell: B.StandardMaterial
     private readonly lens: B.StandardMaterial
     private readonly frameMaterial: B.StandardMaterial
@@ -85,16 +92,6 @@ export class DirectionView {
         const screens = new Map(snapshot.screens.map(screen => [screen.id, screen]))
         for (const [id, surface] of this.screens) if (!screens.has(id)) { this.disposeScreen(surface); this.screens.delete(id) }
         for (const screen of snapshot.screens) this.showScreen(screen)
-
-        // Feeds of the cameras on air, then what each screen shows
-        const onAir = new Set(routingSources(snapshot.routing).filter(id => this.rigs.has(id)))
-        for (const [id] of this.feeds) if (!onAir.has(id)) this.removeFeed(id)
-        for (const id of onAir) if (!this.feeds.has(id)) this.feeds.set(id, this.createFeed(id))
-        for (const [id, surface] of this.screens) {
-            const camera = snapshot.routing[id] ?? null
-            surface.material.emissiveTexture = camera === null ? null : this.feeds.get(camera) ?? null
-            surface.material.emissiveColor = camera === null ? B.Color3.FromHexString("#050608") : B.Color3.Black()
-        }
         this.cameras = new Map(snapshot.cameras.map(camera => [camera.id, camera]))
         this.refreshAids()
     }
@@ -146,20 +143,19 @@ export class DirectionView {
         this.refreshAids()
     }
 
-    /** The cameras currently on air, for checks and for the director's interface. */
-    camerasOnAir(): number[] {
-        return [...this.feeds.keys()].sort((a, b) => a - b)
+    /** The screens, as the routing of the VirtualCam director drives them: their surface and its material. */
+    surfaces(): ScreenSurface[] {
+        return [...this.screens.values()].sort((a, b) => a.definition.id - b.definition.id)
     }
 
-    /** The render target of a camera on air, or null. */
-    feedOf(camera: number): B.RenderTargetTexture | null {
-        return this.feeds.get(camera) ?? null
+    /** The capture camera of camera `id`, or undefined when it does not exist. */
+    captureCamera(id: number): B.FreeCamera | undefined {
+        return this.rigs.get(id)?.camera
     }
 
     dispose(): void {
         this.aids?.mesh.dispose()
         this.aids = null
-        for (const id of [...this.feeds.keys()]) this.removeFeed(id)
         for (const id of [...this.rigs.keys()]) this.removeRig(id)
         for (const surface of this.screens.values()) this.disposeScreen(surface)
         this.screens.clear()
@@ -245,7 +241,6 @@ export class DirectionView {
     private removeRig(id: number): void {
         const rig = this.rigs.get(id)
         if (!rig) return
-        this.removeFeed(id)
         rig.camera.dispose()
         rig.label.dispose()
         rig.labelMaterial.dispose()
@@ -266,7 +261,8 @@ export class DirectionView {
         this.screens.set(definition.id, surface)
     }
 
-    private createScreen({ id, width, height, position: { x, y, z } }: ScreenDefinition): ScreenSurface {
+    private createScreen(definition: ScreenDefinition): ScreenSurface {
+        const { id, width, height, position: { x, y, z } } = definition
         const frame = B.MeshBuilder.CreateBox(`direction-screen-${id}-frame`, { width: width + .3, height: height + .3, depth: .3 }, this.scene)
         frame.parent = this.root
         frame.position.set(x, y, z)
@@ -286,40 +282,15 @@ export class DirectionView {
             mesh.metadata = { category: VIDEO_SURFACE, screenId: id }
             mesh.isPickable = false
         }
-        return { frame, surface, material, shown: "" }
+        return { definition, frame, surface, material, shown: "" }
     }
 
     private disposeScreen(screen: ScreenSurface): void {
-        // The feed belongs to the view, not to the screen showing it
+        // The picture belongs to the routing, not to the screen showing it
         screen.material.emissiveTexture = null
         screen.material.dispose()
         screen.surface.dispose()
         screen.frame.dispose()
-    }
-
-    // ---- Feeds ----
-
-    private createFeed(cameraId: number): B.RenderTargetTexture {
-        const feed = new B.RenderTargetTexture(`direction-feed-C${cameraId}`, { width: FEED_WIDTH, height: FEED_HEIGHT }, this.scene, false)
-        feed.activeCamera = this.rigs.get(cameraId)!.camera
-        feed.refreshRate = FEED_REFRESH_RATE
-        feed.wrapU = B.Texture.CLAMP_ADDRESSMODE
-        feed.wrapV = B.Texture.CLAMP_ADDRESSMODE
-        // Everything in the world but the screens and the cameras themselves, whatever the main camera sees
-        feed.renderListPredicate = mesh => !NOT_FILMED.has(mesh.metadata?.category)
-        this.scene.customRenderTargets.push(feed)
-        return feed
-    }
-
-    private removeFeed(cameraId: number): void {
-        const feed = this.feeds.get(cameraId)
-        if (!feed) return
-        this.feeds.delete(cameraId)
-        for (const screen of this.screens.values()) if (screen.material.emissiveTexture === feed) screen.material.emissiveTexture = null
-        const index = this.scene.customRenderTargets.indexOf(feed)
-        if (index >= 0) this.scene.customRenderTargets.splice(index, 1)
-        // Not in the middle of a frame that may still be drawing it
-        this.scene.onAfterRenderObservable.addOnce(() => feed.dispose())
     }
 
     private flatMaterial(name: string, color: string): B.StandardMaterial {

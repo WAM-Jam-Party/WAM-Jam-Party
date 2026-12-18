@@ -8,7 +8,8 @@ import { AppOrchestrator } from "./AppOrchestrator.ts";
 import { ConnectionManager } from "./node3d/ConnectionManager.ts";
 import { Node3dManager } from "./node3d/Node3dManager.ts";
 import { PlayerManager } from "./PlayerManager.ts";
-import { SceneManager } from "./SceneManager.ts";
+import { GROUND_HEIGHT, SceneManager } from "./SceneManager.ts";
+import { DirectionSystem } from "../direction/DirectionSystem.ts";
 import { Serialization } from "./node3d/Serialization.ts";
 import { UIManager } from "./UIManager.ts";
 import { AvatarSystem } from "./social/AvatarSystem.ts";
@@ -150,6 +151,9 @@ export class App {
         SceneManager.getInstance().start()
         if(platform.doShowEnvironment??true) SceneManager.getInstance().createGround() 
         if(platform.doCreateDefaultLights??true) SceneManager.getInstance().createLights()
+
+        // The screens and capture cameras of the director: seen by everyone, changed by the director alone
+        DirectionSystem.initialize(SceneManager.getInstance().getScene(), doc, this.role, GROUND_HEIGHT)
             
         report("Preparing collaboration tools")
         await Promise.all([

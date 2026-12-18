@@ -5,6 +5,7 @@ import { Node3DInstance } from '../node3d/instance/Node3DInstance.ts';
 import { NetworkManager } from './NetworkManager.ts';
 import { SERVER_NAME } from '../options.ts';
 import { SessionRole, sessionRoleOf } from '../app/role/SessionRole.ts';
+import { restoreDirection, savedDirection } from '../direction/DirectionNetwork.ts';
 
 export interface SessionConnectionInfo {
     participantId: string;
@@ -124,6 +125,8 @@ export class SessionConnector {
                         for (const [key, value] of Object.entries(parsedData.transport ?? {})) {
                             if (typeof value === 'number') transport.set(key, value);
                         }
+                        // And the director's cameras, screens and routing
+                        if (parsedData.direction) restoreDirection(this.doc, parsedData.direction);
                         sessionState.set('status', 'ready');
                     });
                     console.log('[SessionConnector] session_state status set to "ready".');
@@ -344,12 +347,14 @@ export class SessionConnector {
             nodes.push(instance);
         }
 
-        if (nodes.length === 0) return null;
+        // The director's set up is saved too, once someone has directed (see DirectionNetwork)
+        const direction = savedDirection(this.doc);
+        if (nodes.length === 0 && !direction) return null;
 
         const description = Serialization.getInstance().save(nodes, false);
         // The shared tempo and time signature are saved with the session (see TransportNetwork)
         const transport = this.doc.getMap('transport').toJSON();
-        return JSON.stringify({ ...description, transport });
+        return JSON.stringify({ ...description, transport, ...(direction ? { direction } : {}) });
     }
 
     /**

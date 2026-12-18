@@ -56,6 +56,9 @@ import { STAGE_CATALOG, stageAssetUrl } from "../../stages/catalog.ts";
 import { createStageFactory } from "../../stages/createStageFactory.ts";
 import { CONCERT_CATALOG, concertAssetUrl } from '../../concerts/catalog';
 import { createConcertFactory } from '../../concerts/createConcertFactory';
+import { DECOR_CATALOG, decorAssetUrl } from '../../decors/catalog';
+import { createDecorFactory } from '../../decors/createDecorFactory';
+import { ConcertDisplayRegistry } from '../../concerts/ConcertDisplayRegistry';
 
 export type Node3DConfig = { name: string, wam3d: WAMGuiInitCode }
 
@@ -78,6 +81,7 @@ const SERVER_KINDS: string[] = await fetch(`${SERVER_NAME}/api/configs/`).then(r
  * Do not call directly {@link create} to create a Node3D in the shared world, use {@link Node3dManager.addNode3d} instead, which will handle the network synchronization and loading. 
  */
 export class Node3DBuilder {
+    private readonly concertDisplays = new ConcertDisplayRegistry();
 
     /**
      * Some of the valid kinds of Node3D.
@@ -89,6 +93,7 @@ export class Node3DBuilder {
         "midinetwork", "automationnetwork",
         ...STAGE_CATALOG.map(entry => entry.kind),
         ...CONCERT_CATALOG.map(entry => entry.kind),
+        ...DECOR_CATALOG.map(entry => entry.kind),
         ...Object.keys(examples).map(k => `wam3d-${k}`),
         ...SERVER_KINDS.map(k => `server-${k}`),
     ]
@@ -118,13 +123,18 @@ export class Node3DBuilder {
                         if (node.factory.tags.includes('video')) node.boundingBoxMesh.getChildMeshes().forEach(mesh => hidden.add(mesh));
                     }
                     return SceneManager.getInstance().getScene().meshes.filter(mesh => !hidden.has(mesh));
-                }, () => SceneManager.getInstance().acquireStaticConcertGround());
+                }, () => SceneManager.getInstance().acquireStaticConcertGround(), this.concertDisplays);
             } catch (error) { console.error('[Concerts] Concert indisponible :', error); return null; }
         }
         const stage = STAGE_CATALOG.find(entry => entry.kind === kind);
         if (stage) {
-            try { return await createStageFactory(stage, Node3DInstance.SIZE_MULTIPLIER); }
+            try { return await createStageFactory(stage, Node3DInstance.SIZE_MULTIPLIER, GROUND_HEIGHT, this.concertDisplays); }
             catch (error) { console.error('[Stages] Scène indisponible :', error); return null; }
+        }
+        const decor = DECOR_CATALOG.find(entry => entry.kind === kind);
+        if (decor) {
+            try { return await createDecorFactory(decor, Node3DInstance.SIZE_MULTIPLIER, this.concertDisplays); }
+            catch (error) { console.error('[Décors] Asset indisponible :', error); return null; }
         }
 
         // Dynamic with the code as kind
@@ -329,7 +339,8 @@ export class Node3DBuilder {
 
                 const stage = STAGE_CATALOG.find(entry => entry.kind === kind)
                 const concert = CONCERT_CATALOG.find(entry => entry.kind === kind)
-                const url = stage ? stageAssetUrl(stage.thumbnail) : concert ? concertAssetUrl(concert.thumbnail) : await (await this.renderer.get()).render(factory)
+                const decor = DECOR_CATALOG.find(entry => entry.kind === kind)
+                const url = stage ? stageAssetUrl(stage.thumbnail) : concert ? concertAssetUrl(concert.thumbnail) : decor ? decorAssetUrl(decor.thumbnail) : await (await this.renderer.get()).render(factory)
 
                 const uv = await this.atlas.add(url)
                 return { url, uv }
@@ -379,6 +390,9 @@ export class Node3DBuilder {
             Node3dManager.getInstance().getAudioEngine(),
             (await WamInitializer.getInstance(Node3dManager.getInstance().getAudioContext()).getHostGroupId())[0]
         )
+        const scene = this.shared.scene;
+        const displayObserver = scene.onBeforeRenderObservable.add(() => this.concertDisplays.refresh());
+        scene.onDisposeObservable.addOnce(() => { displayObserver.remove(); this.concertDisplays.dispose(); });
 
     }
 

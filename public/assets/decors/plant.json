@@ -1,0 +1,53 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Végétation",
+  "thumbnail": "assets/decors/plant.png",
+  "include": {
+    "stage": false,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "dark",
+    "objects": [
+      {
+        "id": "catalog-plant",
+        "kind": "plant",
+        "position": [
+          0,
+          0,
+          3
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#4cb87c",
+        "intensity": 3,
+        "beam": true
+      }
+    ],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "decor",
+  "origin": [
+    0,
+    0,
+    3
+  ]
+}

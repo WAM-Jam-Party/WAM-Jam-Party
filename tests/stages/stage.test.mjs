@@ -29,7 +29,7 @@ function bounds(meshes) {
 function closeVector(a, b) { assert.ok(B.Vector3.Distance(a, b) < 1e-4, `${a} ≠ ${b}`); }
 
 test('catalogue: stage exportée lisible, imagette locale disponible et URL sous préfixe', async () => {
-    assert.equal(STAGE_CATALOG.length, 1);
+    assert.ok(STAGE_CATALOG.some(entry => entry.kind === 'aya-stage-simple'));
     assert.equal(asset.kind, 'stage'); assert.equal(asset.include.performers, false);
     const png = await readFile(new URL('../../public/assets/stages/' + STAGE_CATALOG[0].thumbnail, import.meta.url));
     assert.equal(png.subarray(1, 4).toString(), 'PNG');

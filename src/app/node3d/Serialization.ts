@@ -121,7 +121,7 @@ export class Serialization {
 
         let nodes: Node3DInstance[]
         try {
-            nodes = (await Promise.all(description.nodes.map(async nodeDesc => {
+            const outcomes = await Promise.allSettled(description.nodes.map(async nodeDesc => {
                 const node = await this.mNode.addNode3d(
                     nodeDesc.kind,
                     Vector3.FromArray(nodeDesc.position)
@@ -143,7 +143,12 @@ export class Serialization {
             }).map((loading, index) => loading.finally(() => {
                 pending.delete(index)
                 report()
-            })))).filter(it=>it!=undefined) as Node3DInstance[]
+            })))
+            // Wait for EVERY creation before propagating an error: the caller's
+            // rollback must also see late successes from this same import.
+            const failed = outcomes.find(outcome => outcome.status === 'rejected')
+            if (failed?.status === 'rejected') throw failed.reason
+            nodes = outcomes.flatMap(outcome => outcome.status === 'fulfilled' && outcome.value ? [outcome.value] : [])
         } finally {
             clearInterval(reporter)
         }

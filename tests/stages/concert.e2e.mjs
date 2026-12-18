@@ -52,6 +52,39 @@ async function load(path) {
     await (await chooser).setFiles(path); console.log('Fichier choisi : ' + path); await frames(20);
 }
 async function shot(name) { await frames(); await page.screenshot({ path: fileURLToPath(new URL(name + '.png', output)) }); }
+async function sampleRenderedSurface(probeName, arg) {
+    const info = await inspect(probeName, arg);
+    assert.ok(info, 'surface introuvable : ' + (arg ?? probeName));
+    const b = info.bounds2d;
+    const width = b.maxX - b.minX, height = b.maxY - b.minY;
+    const x = Math.max(0, Math.round(b.minX + width * 0.18));
+    const y = Math.max(0, Math.round(b.minY + height * 0.18));
+    const w = Math.min(1440 - x, Math.max(4, Math.round(width * 0.64)));
+    const h = Math.min(900 - y, Math.max(4, Math.round(height * 0.64)));
+    const png = await page.screenshot({ clip: { x, y, width: w, height: h } });
+    const stats = await page.evaluate(async b64 => {
+        const img = new Image();
+        await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = 'data:image/png;base64,' + b64; });
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width; canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let nonWhite = 0, dark = 0, bright = 0, minLuma = 255, maxLuma = 0;
+        const total = data.length / 4;
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (r < 240 || g < 240 || b < 240) nonWhite++;
+            if (luma < 85) dark++;
+            if (luma > 160) bright++;
+            if (luma < minLuma) minLuma = luma;
+            if (luma > maxLuma) maxLuma = luma;
+        }
+        return { total, nonWhiteRatio: nonWhite / total, darkRatio: dark / total, brightRatio: bright / total, minLuma, maxLuma };
+    }, png.toString('base64'));
+    return { info, stats };
+}
 async function walkTo(target) {
     for (let attempt = 0; attempt < 20; attempt++) {
         const state = await inspect(), delta = [target[0] - state.camera[0], target[2] - state.camera[2]];
@@ -105,15 +138,19 @@ try {
     await page.locator('#renderCanvas').waitFor({ state: 'visible', timeout: 300000 });
     await page.locator('#wj-loading-overlay').waitFor({ state: 'hidden', timeout: 300000 });
     await waitFor(async () => !!(await inspect().catch(() => null)), 300000); await frames(25);
+    assert.equal((await inspect()).animatedGroundPaused, false, 'le sol animé est actif avant l’arrivée d’un concert');
     await page.keyboard.press('y'); await shop('Décors'); await shop('Concerts'); await shot('02-catalogue');
     await shop('Concert 1 · complet'); await waitFor(async () => (await inspect()).concerts.length === 1); await frames(45);
-    result.catalogue = await inspect(); result.steps.push('concert complet instancié par le catalogue natif WAM');
+    result.catalogue = await inspect();
+    assert.equal(result.catalogue.animatedGroundPaused, true, 'le sol animé se met en pause pendant le concert');
+    result.steps.push('concert complet instancié par le catalogue natif WAM');
     page.once('dialog', dialog => dialog.accept('notesbox')); await page.keyboard.press('p');
     await waitFor(async () => (await inspect()).nodes.some(node => node.label === 'NoteBox'));
     const instrument = (await inspect()).nodes.find(node => node.label === 'NoteBox').id;
     const previous = (await inspect()).concerts[0].id;
     await load(exportPath); await waitFor(async () => { const s = await inspect(); return s.concerts.length === 1 && s.concerts[0].id !== previous; });
     let state = await inspect(); assert.ok(state.nodes.some(node => node.id === instrument));
+    assert.equal(state.animatedGroundPaused, true, 'le sol reste en pause après remplacement');
     assert.deepEqual(state.concerts[0].asset.cameras, exported.cameras);
     assert.ok(Math.abs(state.concerts[0].pitch) < .001 && Math.abs(state.concerts[0].roll) < .001);
     result.steps.push('import du fichier exporté par l’atelier sans retirer la NoteBox');
@@ -121,6 +158,12 @@ try {
     await walkTo(consolePose.position.map((v, i) => v + consolePose.front[i] * 5));
     await turnTo(consolePose.front.map(v => -v));
     await page.mouse.move(1400, 100); await shot('03-console-locale');
+    const statusRendered = await sampleRenderedSurface('consoleSurfaceProbe', 'concert-console-status');
+    assert.deepEqual(statusRendered.info.emissiveColor, [0, 0, 0]);
+    assert.ok(statusRendered.stats.darkRatio > 0.3 && statusRendered.stats.brightRatio > 0.01, 'bandeau console lisible (fond sombre + texte clair)');
+    const screen1ButtonRendered = await sampleRenderedSurface('consoleSurfaceProbe', 'concert-console-screen-1');
+    assert.deepEqual(screen1ButtonRendered.info.emissiveColor, [0, 0, 0]);
+    assert.ok(screen1ButtonRendered.stats.darkRatio > 0.3 && screen1ButtonRendered.stats.brightRatio > 0.01, 'bouton ÉCRAN 1 lisible');
     await clickPoint(await inspect('consolePoint', 'concert-camera-C1'));
     await clickPoint(await inspect('consolePoint', 'concert-screen-2')); await frames(15);
     const video1 = await inspect('videoProbe', 'screen-1');
@@ -132,6 +175,7 @@ try {
     await clickPoint(await inspect('consolePoint', 'concert-screen-1')); await frames(10);
     state = await inspect(); assert.deepEqual(state.concerts[0].asset.routing.slice(0, 2), [2, 2]);
     assert.ok(state.concerts[0].feeds <= 3); result.video = [video1, video2];
+    result.consoleRendered = { status: statusRendered.stats, screenButton: screen1ButtonRendered.stats };
     result.steps.push('console physique : C1 puis C2 sur E2, changement réel des pixels, partage du flux sur E1');
     await page.mouse.move(1400, 100); await shot('04-cameras-ecrans');
     const savedDownload = page.waitForEvent('download'); await hand('💾 Sauver concert');
@@ -159,6 +203,17 @@ try {
     result.steps.push('fichier invalide refusé sans remplacer le concert');
     await walkTo([0, 1.6, -25]); await turnTo([0, 0, 1]);
     await page.mouse.move(1400, 100); await shot('05-concert-restaure');
+    const renderedScreens = {};
+    for (const sid of ['screen-0', 'screen-1', 'screen-2']) {
+        const s = await sampleRenderedSurface('videoSurfaceProbe', sid);
+        assert.deepEqual(s.info.emissiveColor, [0, 0, 0], `${sid} emissiveColor doit être noir`);
+        assert.equal(s.info.hasEmissiveTexture, true, `${sid} doit avoir sa texture RTT`);
+        assert.ok(s.info.uvCount > 0, `${sid} doit avoir des UV`);
+        assert.ok(s.stats.nonWhiteRatio > 0.35 && (s.stats.maxLuma - s.stats.minLuma) > 15, `${sid} affiche une vraie image non blanche dans la vue finale`);
+        renderedScreens[sid] = { material: s.info, pixels: s.stats };
+    }
+    result.renderedScreens = renderedScreens;
+    assert.equal((await inspect()).animatedGroundPaused, true, 'le sol reste en pause tant que le concert est présent');
     assert.deepEqual(result.pageErrors, []); result.ok = true; console.log(JSON.stringify({ ok: true, steps: result.steps }));
 } catch (error) {
     result.ok = false; result.error = String(error); result.url = page.url();

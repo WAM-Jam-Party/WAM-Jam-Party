@@ -50,3 +50,17 @@ test('complete concert uses native buttons, persists routing and replaces its ow
         scene.dispose(); engine.dispose();
     }
 });
+test('an authored 18-camera project keeps every camera control separate from the output buttons', async () => {
+    const engine = new B.NullEngine(), scene = new B.Scene(engine);
+    const extended = structuredClone(asset);
+    for (let id = 10; id <= 18; id++) extended.cameras.push({ ...structuredClone(asset.cameras[0]), id, name: 'C' + id });
+    const gui = createConcertGui({ babylon: B, scene }, extended, .2);
+    try {
+        assert.equal(gui.controls.length, 22);
+        const bottom = mesh => { mesh.computeWorldMatrix(true); return mesh.getBoundingInfo().boundingBox.minimumWorld.y; };
+        const top = mesh => { mesh.computeWorldMatrix(true); return mesh.getBoundingInfo().boundingBox.maximumWorld.y; };
+        const cameraBottom = Math.min(...gui.controls.filter(button => button.id.startsWith('concert-camera-')).map(button => bottom(button.meshes[0])));
+        const outputTop = Math.max(...gui.controls.filter(button => button.id.startsWith('concert-screen-')).map(button => top(button.meshes[0])));
+        assert.ok(cameraBottom > outputTop, 'les dernières caméras restent cliquables sans recouvrir E1/E2/E3');
+    } finally { await gui.dispose(); scene.dispose(); engine.dispose(); }
+});

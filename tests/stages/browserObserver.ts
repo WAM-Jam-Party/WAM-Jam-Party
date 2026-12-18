@@ -32,16 +32,22 @@ export async function snapshot() {
     }));
     return {
         animatedGroundPaused: SceneManager.getInstance().isConcertGroundStatic(),
+        accessories: await Promise.all(nodes.filter(([, node]) => node.factory.tags.includes('accessory')).map(async ([id, node]) => ({
+            id, kind: node.self.kind, asset: await node.getState('decor'), held: node.isHeld,
+            position: node.boundingBoxMesh.position.asArray(), rotation: node.boundingBoxMesh.rotationQuaternion?.asArray(),
+            screen: project(node.boundingBoxMesh.absolutePosition),
+        }))),
         concerts,
         resources: { meshes: scene.meshes.length, materials: scene.materials.length, textures: scene.textures.length,
             cameras: scene.cameras.length, feeds: scene.customRenderTargets.length,
             utilityMeshes: SceneManager.getInstance().getUtilityLayer().utilityLayerScene.meshes.length },
         menuOpen: !!MenuSystem.getInstance().current_menu,
         nodes: [...Node3dManager.getInstance().getRegistry().nodes.entries()]
-            .map(([id, node]) => ({ id, label: node.factory.label, tags: node.factory.tags })),
+            .map(([id, node]) => ({ id, kind: node.self.kind, label: node.factory.label, tags: node.factory.tags })),
         stages: [...Node3dManager.getInstance().getRegistry().nodes.entries()]
             .filter(([, node]) => node.factory.tags.includes('stage'))
-            .map(([id, node]) => ({ id, label: node.factory.label, held: node.isHeld,
+            .map(([id, node]) => ({ id, label: node.factory.label, kind: node.self.kind, held: node.isHeld,
+                rotation: node.boundingBoxMesh.rotationQuaternion?.toEulerAngles().asArray(),
                 position: node.boundingBoxMesh.absolutePosition.asArray(),
                 size: node.boundingBoxMesh.getBoundingInfo().boundingBox.extendSize.scale(2).multiply(node.boundingBoxMesh.scaling).asArray(),
                 worldBounds: node.boundingBoxMesh.getBoundingInfo().boundingBox.extendSizeWorld.scale(2).asArray(),
@@ -79,16 +85,22 @@ function menuControlPoint(value: unknown, label: string) {
     return project(Vector3.TransformCoordinates(local, menu._plane.computeWorldMatrix(true)));
 }
 
-export function consolePoint(id: string) {
-    const node = [...Node3dManager.getInstance().getRegistry().nodes.entries()].map(([, node]) => node)
-        .find(node => node.factory.tags.includes('concert'));
+type ConsoleTarget = string | { id?: string; concertId?: string };
+function consoleTarget(value: ConsoleTarget) {
+    const id = typeof value === 'string' ? value : value.id ?? 'concert-camera-C2';
+    const owner = typeof value === 'string' ? undefined : value.concertId;
+    const node = [...Node3dManager.getInstance().getRegistry().nodes.entries()]
+        .find(([key, node]) => node.factory.tags.includes('concert') && (!owner || key === owner))?.[1];
+    return { node, id };
+}
+export function consolePoint(value: ConsoleTarget) {
+    const { node, id } = consoleTarget(value);
     const mesh = node?.buttons.get(id)?.config.meshes[0];
     if (!mesh) return null;
     mesh.computeWorldMatrix(true); return project(mesh.getBoundingInfo().boundingBox.centerWorld);
 }
-export function consolePose(id = 'concert-camera-C2') {
-    const node = [...Node3dManager.getInstance().getRegistry().nodes.entries()].map(([, node]) => node)
-        .find(node => node.factory.tags.includes('concert'));
+export function consolePose(value: ConsoleTarget = 'concert-camera-C2') {
+    const { node, id } = consoleTarget(value);
     const mesh = node?.buttons.get(id)?.config.meshes[0]; if (!mesh) return null;
     mesh.computeWorldMatrix(true);
     return { position: mesh.getBoundingInfo().boundingBox.centerWorld.asArray(),
@@ -106,5 +118,42 @@ export async function videoProbe(screenId = 'screen-1') {
     for (let index = 0; index < bytes.length; index += 16) {
         hash = Math.imul(hash ^ bytes[index], 16777619) >>> 0; colour += bytes[index] + bytes[index + 1] + bytes[index + 2];
     }
-    return { camera: target.activeCamera?.name, fov: target.activeCamera?.fov, hash, colour, bytes: bytes.length };
+    return { camera: target.activeCamera?.name, cameraPosition: target.activeCamera?.globalPosition.asArray(), fov: target.activeCamera?.fov, hash, colour, bytes: bytes.length };
+}
+
+function surfaceStats(mesh: any) {
+    if (!mesh) return null;
+    mesh.computeWorldMatrix(true);
+    const box = mesh.getBoundingInfo().boundingBox;
+    const points = box.vectorsWorld.map((v: Vector3) => project(v));
+    const xs = points.map((p: { x: number }) => p.x), ys = points.map((p: { y: number }) => p.y);
+    const material = mesh.material as any;
+    const texture = material?.emissiveTexture ?? null;
+    return {
+        name: mesh.name,
+        materialName: material?.name ?? null,
+        disableLighting: Boolean(material?.disableLighting),
+        emissiveColor: material?.emissiveColor?.asArray?.() ?? null,
+        diffuseColor: material?.diffuseColor?.asArray?.() ?? null,
+        hasEmissiveTexture: Boolean(texture),
+        textureReady: Boolean(texture?.isReady?.()),
+        uvCount: mesh.getVerticesData?.('uv')?.length ?? 0,
+        bounds2d: {
+            minX: Math.min(...xs), maxX: Math.max(...xs),
+            minY: Math.min(...ys), maxY: Math.max(...ys),
+        },
+        center2d: project(box.centerWorld),
+    };
+}
+
+export function videoSurfaceProbe(screenId = 'screen-1') {
+    const scene = SceneManager.getInstance().getScene();
+    const mesh = scene.meshes.find(mesh => mesh.metadata?.category === 'video-surface' && mesh.metadata?.decorId === screenId);
+    return surfaceStats(mesh);
+}
+
+export function consoleSurfaceProbe(name = 'concert-console-status') {
+    const scene = SceneManager.getInstance().getScene();
+    const mesh = scene.meshes.find(mesh => mesh.metadata?.category === 'concert-console' && mesh.name === name);
+    return surfaceStats(mesh);
 }

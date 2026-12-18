@@ -34,6 +34,8 @@ export class ThumbnailRenderer {
         this.log("Initializing Thumbnail Rendering...")
 
         this.renderingScene = new B.Scene(this.scene.getEngine(),{virtual:true})
+        // Offscreen virtual scene must not attach DOM pointer listeners that preventDefault() mousedown/mouseup.
+        this.renderingScene.detachControl()
 
         const rootNode = this.rootNode = new B.Node("N3D Rendering Root Node", this.renderingScene)
 

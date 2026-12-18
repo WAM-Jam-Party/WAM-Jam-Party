@@ -1,5 +1,20 @@
 # Relais Aya — WAM officiel
 
+## État prioritaire au 18 décembre 2026 — catalogue et plusieurs assemblages
+
+La recette PC du jour est terminée. Les paragraphes datés du 17 ci-dessous sont historiques. Production normale : http://localhost:5180/. Les commits de clôture sont à lire avec `git log` ; aucune publication distante n’est confirmée.
+
+- **Clarification explicite d’Aya : plusieurs modèles au catalogue ET plusieurs assemblages côte à côte dans le même monde.** Le premier Concert 1 et son JSON restent inchangés. Aucun choix de catalogue ne supprime un assemblage existant ; le remplacement automatique envisagé a été retiré.
+- Catalogue préparé : six plateaux dont Orbit circulaire, quatre concerts complets, vingt éléments (les seize types actuels de l’atelier, trois autres types de lumière et le public). JSON séparés et miniatures réellement rendues par Stage Kit, génération reproductible dans `scripts/generate-decor-catalog.mjs` et `capture-catalog-thumbnails.mjs`.
+- Nouveau `src/decors/` : adaptateur des objets individuels avec boîte native, état `decor`, restauration de géométrie et contrainte verticale. `src/stages/constrainFrame.ts` et `bindFrameConstraint.ts` appliquent les contraintes aux frames existantes : les plateaux restent horizontaux/au sol, les décors peuvent tourner autour de Y. Aucune locomotion recréée.
+- `ConcertDisplayRegistry` relie les écrans ajoutés (et ceux des stages simples) aux trois sorties de **l’assemblage le plus proche dans le plan XZ**. Les surfaces contenues dans un concert complet restent reliées à sa propre régie. Pas de nouveau flux pour chaque écran. Les assemblages secondaires démarrent sur C1 partagé entre leurs trois sorties ; la console permet d’autres affectations.
+- Les sols décoratifs superposés ont des biais de profondeur distincts. Le WaveGround natif est masqué et sa simulation suspendue tant qu’un concert complet est présent ; le sol de navigation reste celui de WAM.
+- `wam-concert-project` peut conserver plusieurs assemblages, plateaux et objets individuels connus, ou un projet d’objets sans concert complet. Whitelist des kinds, poses/données validées, aucun nœud musical supprimé. Charger un fichier restaure le projet de décors ; choisir un modèle dans le catalogue ajoute un objet.
+- **Écrans blancs corrigés sur PC** : couleur émissive noire pour les matériaux texturés, labels console dessinés dans la texture, aspect des RTT indépendant du canvas. Recette `concert.e2e.mjs` passée le 18 avec vérification des pixels des écrans DANS la vue finale et lecture des captures. Les anciennes affirmations « blanc non résolu » du 17 sont remplacées par ce résultat.
+- 30 tests WAM et 859 tests/103 fichiers atelier passent. TypeScript des deux projets, lint atelier, builds atelier/récepteur et builds WAM de recette/production réussis. Les trois parcours navigateur (stage, concert, catalogue multi-assemblages) passent. Production normale vérifiée sur localhost:5180 : 30 JSON et PNG, session invitée et images réelles sur les écrans, zéro exception de page. GPU Intel HD Graphics 520 via ANGLE/D3D11. Preuves suivies : `validation/catalogue-aya`.
+- Préserver les modifications trouvées à la reprise : `ThumbnailRenderer.detachControl`, correction émissive/sondes et `package-lock.json` atelier. Ce dernier contient un changement de métadonnées libc générées, non nécessaire au catalogue ; ne pas le réinitialiser ni l’ajouter aveuglément au commit fonctionnel.
+- La recherche distante du 18 ne trouve toujours aucune branche Aya dans le dépôt officiel. Aucun push validé. La recette Quest, les performances multi-assemblages, l’audio des enceintes et la régie distante restent ouverts.
+
 ## État prioritaire au 17 décembre 2026 — reprise W2
 
 Lire **`RELAIS_IA_2026-12-17.md`** avant de continuer (copie à remettre : `../../outputs/RELAIS_IA_AYA_17_DECEMBRE_2026.md`) : ce relais détaillé décrit les deux dépôts, les contrats, fichiers, commandes, preuves et blocages. Les paragraphes W1 ci-dessous restent historiques.

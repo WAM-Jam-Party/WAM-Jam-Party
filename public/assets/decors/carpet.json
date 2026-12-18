@@ -1,0 +1,53 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Tapis rouge",
+  "thumbnail": "assets/decors/carpet.png",
+  "include": {
+    "stage": false,
+    "performers": false,
+    "audience": false
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "dark",
+    "objects": [
+      {
+        "id": "catalog-carpet",
+        "kind": "carpet",
+        "position": [
+          0,
+          0,
+          3
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "color": "#b80f34",
+        "intensity": 3,
+        "beam": true
+      }
+    ],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    }
+  },
+  "kind": "decor",
+  "origin": [
+    0,
+    0,
+    3
+  ]
+}

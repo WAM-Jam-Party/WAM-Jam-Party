@@ -1,11 +1,15 @@
 import { validateConcertEnvironmentAsset, parseConcertEnvironmentAsset, createConcertEnvironmentAsset,
     parseProjectDocument, projectToStageAsset, type ConcertEnvironmentAsset } from '@aya/stage-kit';
-import { CONCERT_KIND } from './catalog';
+import { CONCERT_KIND, isConcertKind } from './catalog';
+import { DECOR_CATALOG, validateCatalogDecor } from '../decors/catalog';
+import { STAGE_CATALOG } from '../stages/catalog';
 import type { Node3DGraphDescription } from '../network/Node3DNetwork';
 
 export interface ConcertSnapshot {
     format: 'wam-concert-project'; version: 1; name: string; graph: Node3DGraphDescription;
 }
+export const isProjectDecorKind = (kind: string) => isConcertKind(kind) ||
+    DECOR_CATALOG.some(entry => entry.kind === kind) || STAGE_CATALOG.some(entry => entry.kind === kind);
 const tuple = (value: unknown, length: number, bound: number): number[] => {
     if (!Array.isArray(value) || value.length !== length || value.some(n => !Number.isFinite(n) || Math.abs(n) > bound)) {
         throw new Error('Pose de concert invalide.');
@@ -13,14 +17,18 @@ const tuple = (value: unknown, length: number, bound: number): number[] => {
     return value.map(number => number || 0);
 };
 
-/** Only this known concert kind is accepted. A file cannot import executable/external node kinds. */
+/** Known local catalogues only: never import executable/external node kinds. */
 export function createConcertSnapshot(value: unknown): ConcertSnapshot {
     const graph = value as Node3DGraphDescription;
-    if (!graph || !Array.isArray(graph.nodes) || graph.nodes.length !== 1 ||
+    if (!graph || !Array.isArray(graph.nodes) || graph.nodes.length < 1 || graph.nodes.length > 101 ||
         !Array.isArray(graph.connections) || graph.connections.length) throw new Error('Un projet doit contenir un concert complet.');
-    const node = graph.nodes[0];
-    if (!node || node.kind !== CONCERT_KIND || !node.data || typeof node.data !== 'object') throw new Error('Type de concert non autorisé.');
-    const concert = validateConcertEnvironmentAsset(node.data.concert);
+    const concerts = graph.nodes.filter(node => node && isConcertKind(node.kind));
+    const concert = concerts.length ? validateConcertEnvironmentAsset(concerts[0].data?.concert) : undefined;
+    const nodes = graph.nodes.map(node => {
+    if (!node || !isProjectDecorKind(node.kind) || !node.data || typeof node.data !== 'object' || Array.isArray(node.data)) throw new Error('Type de décor non autorisé.');
+    const entry = DECOR_CATALOG.find(entry => entry.kind === node.kind);
+    const contents = isConcertKind(node.kind) ? { concert: JSON.parse(JSON.stringify(validateConcertEnvironmentAsset(node.data.concert))) }
+        : entry ? { decor: JSON.parse(JSON.stringify(validateCatalogDecor(node.data.decor, entry))) } : {};
     const position = tuple(node.position, 3, 1000), rotation = tuple(node.rotation, 4, 1.00001);
     if (Math.abs(Math.hypot(...rotation) - 1) > 1e-5) throw new Error('Orientation de concert invalide.');
     const savedFrame = node.data.position;
@@ -28,9 +36,11 @@ export function createConcertSnapshot(value: unknown): ConcertSnapshot {
     const scale = savedFrame && typeof savedFrame === 'object' && !Array.isArray(savedFrame) ? savedFrame.scale ?? 1 : 1;
     if (typeof scale !== 'number' || !Number.isFinite(scale) || scale < .1 || scale > 5) throw new Error('Taille de concert invalide.');
     if (node.data.locked !== undefined && typeof node.data.locked !== 'boolean') throw new Error('Verrouillage de concert invalide.');
-    return { format: 'wam-concert-project', version: 1, name: concert.stage.name,
-        graph: { nodes: [{ kind: CONCERT_KIND, position, rotation,
-            data: { concert: JSON.parse(JSON.stringify(concert)), position: { position: [...position], rotation: [...rotation], scale }, locked: node.data.locked ?? false } }], connections: [] } };
+    return { kind: node.kind, position, rotation,
+        data: { ...contents, position: { position: [...position], rotation: [...rotation], scale }, locked: node.data.locked ?? false } };
+    });
+    return { format: 'wam-concert-project', version: 1,
+        name: !concert ? 'Projet de décors' : concerts.length === 1 ? concert.stage.name : `Assemblages de concert (${concerts.length})`, graph: { nodes, connections: [] } };
 }
 
 export function snapshotFromEnvironment(concert: ConcertEnvironmentAsset, position = [0, 0, 0], rotation = [0, 0, 0, 1]): ConcertSnapshot {

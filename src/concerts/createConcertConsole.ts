@@ -13,22 +13,31 @@ export function createConcertConsole(context: Node3DGUIContext,
     const materials: InstanceType<typeof B.StandardMaterial>[] = [], textures: InstanceType<typeof B.DynamicTexture>[] = [];
     const controls: Node3DButton[] = [];
     let selected: number | null = asset.cameras[0].id, disposed = false;
-    const plate = B.MeshBuilder.CreateBox('concert-console-panel', { width: 4, height: 3.5, depth: .1 }, scene);
-    plate.parent = root; plate.position.set(0, 2.4, -1.15);
+    const extraHeight = Math.max(0, Math.ceil((asset.cameras.length + 1) / 4) - 3) * .49;
+    const plate = B.MeshBuilder.CreateBox('concert-console-panel', { width: 4, height: 3.5 + extraHeight, depth: .1 }, scene);
+    plate.parent = root; plate.position.set(0, 2.4 + extraHeight / 2, -1.15);
     const background = new B.StandardMaterial('concert-console-background', scene); background.diffuseColor = B.Color3.FromHexString('#132632'); materials.push(background); plate.material = background;
     const label = (name: string, lines: string[], width: number, height: number) => {
         const mesh = B.MeshBuilder.CreatePlane(name, { width, height }, scene); mesh.parent = root;
         const material = new B.StandardMaterial(name + '-material', scene); materials.push(material);
+        // StandardMaterial adds emissiveColor to emissiveTexture; keep emissiveColor black so DynamicTexture stays readable.
         material.disableLighting = true; material.diffuseColor = B.Color3.Black(); material.specularColor = B.Color3.Black();
-        material.emissiveColor = B.Color3.White(); material.backFaceCulling = false; mesh.material = material;
+        material.emissiveColor = B.Color3.Black(); material.backFaceCulling = false; mesh.material = material;
         let texture: InstanceType<typeof B.DynamicTexture> | undefined;
         if (scene.getEngine().getRenderingCanvas()) {
             texture = new B.DynamicTexture(name + '-label', { width: 512, height: 256 }, scene, false); textures.push(texture);
             material.emissiveTexture = texture;
         }
-        const draw = (value: string[]) => {
+        const draw = (value: string[], highlighted = false) => {
             if (!texture) return;
-            const ctx = texture.getContext(); ctx.fillStyle = '#132632'; ctx.fillRect(0, 0, 512, 256);
+            const ctx = texture.getContext();
+            ctx.fillStyle = highlighted ? '#1c4d63' : '#132632';
+            ctx.fillRect(0, 0, 512, 256);
+            if (highlighted) {
+                ctx.strokeStyle = '#64dce9';
+                ctx.lineWidth = 14;
+                ctx.strokeRect(7, 7, 498, 242);
+            }
             ctx.fillStyle = '#e4fbff'; ctx.font = 'bold 42px sans-serif';
             value.forEach((text, index) => {
                 ctx.font = index === 0 ? 'bold 42px sans-serif' : 'bold 29px sans-serif';
@@ -37,12 +46,12 @@ export function createConcertConsole(context: Node3DGUIContext,
         };
         draw(lines); return { mesh, draw };
     };
-    const status = label('concert-console-status', [], 3.8, .9); status.mesh.position.set(0, 3.63, -1.22); status.mesh.isPickable = false;
-    const cameraButtons: { mesh: ReturnType<typeof label>['mesh']; id: number | null; material: InstanceType<typeof B.StandardMaterial> }[] = [];
+    const status = label('concert-console-status', [], 3.8, .9); status.mesh.position.set(0, 3.63 + extraHeight, -1.22); status.mesh.isPickable = false;
+    const cameraButtons: { id: number | null; text: string; draw: (value: string[], highlighted?: boolean) => void }[] = [];
     const refresh = () => {
         const routing = runtime.getAsset().routing;
         status.draw([`Caméra : ${selected === null ? 'NOIR' : 'C' + selected}`, routing.map((id, i) => `E${i + 1} : ${id === null ? 'NOIR' : 'C' + id}`).join('   ')]);
-        cameraButtons.forEach(button => { button.material.emissiveColor.setAll(button.id === selected ? 1 : .55); });
+        cameraButtons.forEach(button => { button.draw([button.text], button.id === selected); });
     };
     const api = { meshes: [] as typeof runtime.meshes, controls, refresh, onChange: () => {},
         dispose() { if (disposed) return; disposed = true; root.dispose(); textures.forEach(texture => texture.dispose()); materials.forEach(material => material.dispose()); },
@@ -50,8 +59,8 @@ export function createConcertConsole(context: Node3DGUIContext,
     [...asset.cameras.map(camera => camera.id), null].forEach((id, index) => {
         const text = id === null ? 'NOIR' : 'C' + id;
         const button = label('concert-console-camera-' + text, [text], .9, .42);
-        button.mesh.position.set((index % 4 - 1.5) * .95, 2.95 - Math.floor(index / 4) * .49, -1.23);
-        cameraButtons.push({ mesh: button.mesh, id, material: button.mesh.material as InstanceType<typeof B.StandardMaterial> });
+        button.mesh.position.set((index % 4 - 1.5) * .95, 2.95 + extraHeight - Math.floor(index / 4) * .49, -1.23);
+        cameraButtons.push({ id, text, draw: button.draw });
         controls.push({ id: 'concert-camera-' + text, label: text,
             meshes: [button.mesh], color: B.Color3.FromHexString('#64dce9'), press() { selected = id; refresh(); }, release() {} });
     });

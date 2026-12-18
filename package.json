@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test:stages": "node --import ./scripts/stage-test-loader.mjs --test tests/stages/*.test.mjs",
+    "test:stages": "node --import ./scripts/stage-test-loader.mjs --test --test-concurrency=1 tests/stages/*.test.mjs",
     "dev": "cross-env HTTPS=true vite --host",
     "server": "npm --prefix server-config run dev",
     "all": "concurrently --handleInput --prefixColors red,green \"npm run server\" \"npm run dev\"",

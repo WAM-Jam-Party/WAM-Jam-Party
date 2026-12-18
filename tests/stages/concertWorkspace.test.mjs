@@ -14,12 +14,19 @@ function fixture(loader) {
     const manager = { getRegistry: () => ({ nodes }), builder: { getShared: () => ({ scene: { onDisposeObservable: { addOnce() {} } } }) } };
     let calls = 0;
     const serialization = { async load(graph, _, created) { calls++; return loader({ graph, created, make }); } };
-    return { workspace: new ConcertWorkspace(manager, serialization, message => messages.push(message)), nodes, messages, original, instrument, calls: () => calls };
+    return { workspace: new ConcertWorkspace(manager, serialization, message => messages.push(message)), nodes, messages, original, instrument, make, calls: () => calls };
 }
 test('invalid input preserves the current concert and instruments without invoking graph loading', async () => {
     const f = fixture(() => { throw new Error('must not run'); });
     await f.workspace.loadText('broken'); assert.equal(f.calls(), 0);
     assert.equal(f.original.disposed, false); assert.equal(f.instrument.disposed, false); assert.equal(f.nodes.size, 2);
+});
+test('loading a complete project also replaces the old catalogue additions while retaining musical instruments', async () => {
+    const f = fixture(({ created, make }) => { const concert = make('new'); created(concert); return [concert]; });
+    const oldScreen = f.make('old-screen', 'aya-decor-screen');
+    await f.workspace.loadText(text);
+    assert.equal(oldScreen.disposed, true); assert.equal(f.instrument.disposed, false);
+    assert.deepEqual([...f.nodes.keys()].sort(), ['instrument', 'new']);
 });
 test('a successfully loaded concert replaces only the previous concert after the native loader has finished', async () => {
     const f = fixture(({ graph, created, make }) => {

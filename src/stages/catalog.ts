@@ -7,7 +7,13 @@ export const STAGE_CATALOG = [{
     description: 'Première scène de concert Aya. Saisir et placer avec les outils WAM habituels.',
     file: 'aya-stage-simple.json',
     thumbnail: 'aya-stage-simple.png',
-}] as const;
+},
+{ kind: 'aya-stage-festival', label: 'Festival · trois écrans', description: 'Plateau festival de l’atelier Aya.', file: 'festival.json', thumbnail: 'festival.png' },
+{ kind: 'aya-stage-orbit', label: 'Orbit · scène circulaire', description: 'Plateau rond, écran cylindrique et anneau lumineux.', file: 'arena.json', thumbnail: 'arena.png' },
+{ kind: 'aya-stage-horizon', label: 'Horizon · scène en croix', description: 'Longue avancée de concert en croix.', file: 'runway.json', thumbnail: 'runway.png' },
+{ kind: 'aya-stage-luna', label: 'Luna · scène en éventail', description: 'Plateau ouvert en éventail.', file: 'crescent.json', thumbnail: 'crescent.png' },
+{ kind: 'aya-stage-prisme', label: 'Prisme · scène en losange', description: 'Plateau géométrique et cristaux.', file: 'diamond.json', thumbnail: 'diamond.png' },
+] as const;
 
 export function stageAssetUrl(file: string, base = import.meta.env.BASE_URL): string {
     return `${base}assets/stages/${file}`;

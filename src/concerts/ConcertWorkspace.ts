@@ -1,8 +1,9 @@
 import type { Node3DInstance } from '../node3d/instance/Node3DInstance';
 import type { Node3dManager } from '../app/node3d/Node3dManager';
 import type { Serialization } from '../app/node3d/Serialization';
-import { createConcertSnapshot, parseConcertFile, serializeConcertSnapshot } from './concertSnapshot';
-import { CONCERT_KIND } from './catalog';
+import { createConcertSnapshot, parseConcertFile, serializeConcertSnapshot, isProjectDecorKind } from './concertSnapshot';
+import { isConcertKind } from './catalog';
+import { DECOR_CATALOG } from '../decors/catalog';
 
 /** Reuses WAM's graph serialization; never saves engine objects or touches instruments. */
 export class ConcertWorkspace {
@@ -14,19 +15,21 @@ export class ConcertWorkspace {
         nodes.builder.getShared().scene.onDisposeObservable.addOnce(() => this.dispose());
     }
 
-    private current(): Node3DInstance | undefined {
-        const concerts = [...this.nodes.getRegistry().nodes.entries()]
-            .map(([, node]) => node).filter(node => node.self.kind === CONCERT_KIND);
-        if (concerts.length > 1) throw new Error('Gardez un seul concert complet dans cette session avant de sauvegarder ou remplacer.');
-        return concerts[0];
+    private projectNodes() {
+        return [...this.nodes.getRegistry().nodes.entries()].map(([, node]) => node).filter(node => isProjectDecorKind(node.self.kind));
     }
     async save() {
         if (this.disposed) return;
+        if (this.busy) { this.showMessage('Attendez la fin du chargement.'); return; }
         try {
-            const node = this.current(); if (!node) throw new Error('Chargez d’abord un concert depuis Décors → Concerts.');
-            const graph = this.serialization.save([node], false);
-            graph.nodes[0].data.concert = await node.getState('concert');
-            graph.nodes[0].data.position = await node.getState('position'); graph.nodes[0].data.locked = node.isLocked;
+            const nodes = this.projectNodes(); if (!nodes.length) throw new Error('Ajoutez d’abord un élément depuis le catalogue Décors.');
+            const graph = this.serialization.save(nodes, false);
+            await Promise.all(nodes.map(async (item, index) => {
+                const data = graph.nodes[index].data;
+                if (isConcertKind(item.self.kind)) data.concert = await item.getState('concert');
+                else if (DECOR_CATALOG.some(entry => entry.kind === item.self.kind)) data.decor = await item.getState('decor');
+                data.position = await item.getState('position'); data.locked = item.isLocked;
+            }));
             if (this.disposed) return;
             const snapshot = createConcertSnapshot(graph), text = serializeConcertSnapshot(snapshot);
             const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -54,11 +57,11 @@ export class ConcertWorkspace {
         let created: Node3DInstance[] = [];
         this.busy = true;
         try {
-            const snapshot = parseConcertFile(text); const previous = this.current();
+            const snapshot = parseConcertFile(text); const previous = this.projectNodes();
             const loaded = await this.serialization.load(snapshot.graph, undefined, node => { created.push(node); });
             if (this.disposed) throw new Error('Session fermée.');
-            if (loaded.length !== 1) throw new Error('Le concert n’a pas pu être chargé.');
-            if (previous) await previous.dispose(); created = [];
+            if (loaded.length !== snapshot.graph.nodes.length) throw new Error('Le concert n’a pas pu être chargé.');
+            await Promise.all(previous.map(node => node.dispose())); created = [];
             this.showMessage('Concert chargé. Les instruments existants sont conservés.');
         } catch (error) {
             await Promise.all(created.map(node => node.dispose()));

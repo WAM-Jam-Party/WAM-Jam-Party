@@ -1,0 +1,37 @@
+{
+  "format": "wam-stage",
+  "version": 2,
+  "name": "Public en demi-cercle",
+  "thumbnail": "assets/decors/audience.png",
+  "include": {
+    "stage": false,
+    "performers": false,
+    "audience": true
+  },
+  "content": {
+    "format": "aya-decors",
+    "version": 1,
+    "preset": "compact",
+    "floor": "dark",
+    "objects": [],
+    "environment": {
+      "mode": "day",
+      "ground": "grass",
+      "brightness": 1.1,
+      "quality": "balanced"
+    },
+    "audience": {
+      "layout": "semicircle",
+      "count": 24,
+      "radius": 16,
+      "spacing": 1.8,
+      "color": "#445b78"
+    }
+  },
+  "kind": "audience",
+  "origin": [
+    0,
+    0,
+    10
+  ]
+}

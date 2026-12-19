@@ -2,7 +2,7 @@ import { AuthService } from '../../auth/AuthService.ts';
 import { ApiClient } from '../../auth/ApiClient.ts';
 import { HashRouter } from '../../router/HashRouter.ts';
 import { ROUTES } from '../../router/routes.ts';
-import { showCollaboratorsDialog, showInviteDialog, type DialogTarget } from './SessionDialogs.ts';
+import { showCollaboratorsDialog, showDirectorDialog, showInviteDialog, type DialogTarget } from './SessionDialogs.ts';
 
 interface SessionInfo {
     id: string;
@@ -280,6 +280,7 @@ export class SessionBrowserPage {
                     ${tab === 'mine' ? `
                     <button class="wj-btn wj-btn-secondary wj-hud-btn wj-invite-btn" data-session-id="${s.id}" title="Invite a collaborator">Invite</button>
                     <button class="wj-btn wj-btn-secondary wj-hud-btn wj-collab-btn" data-session-id="${s.id}" title="Manage collaborators">Collaborators</button>
+                    <button class="wj-btn wj-btn-secondary wj-hud-btn wj-director-btn" data-session-id="${s.id}" title="Designate who directs the cameras">Director</button>
                     ` : ''}
                     <button class="wj-btn wj-btn-secondary wj-hud-btn wj-dup-btn" data-session-id="${s.id}" title="Copy this session into one of your projects">Duplicate</button>
                     <button class="wj-btn wj-btn-primary wj-hud-btn">Join</button>
@@ -298,6 +299,7 @@ export class SessionBrowserPage {
             bindCardButton('.wj-dup-btn', id => this.openDuplicate(el, id));
             bindCardButton('.wj-invite-btn', id => showInviteDialog(this.openActionModal(el), this.api, id));
             bindCardButton('.wj-collab-btn', id => showCollaboratorsDialog(this.openActionModal(el), this.api, id));
+            bindCardButton('.wj-director-btn', id => showDirectorDialog(this.openActionModal(el), this.api, id));
 
             // Click handlers for join
             listEl.querySelectorAll('.wj-session-card').forEach(card => {

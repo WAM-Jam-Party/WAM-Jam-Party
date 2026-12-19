@@ -2,6 +2,7 @@
 
 import { Observable, WebXRAbstractMotionController } from "@babylonjs/core"
 import { ControllerInput } from "./ControllerInput"
+import { desktopControls } from "../../app/platform/desktopControls.ts"
 
 
 export interface AxisInputEvent{
@@ -177,7 +178,7 @@ export class AxisInput {
 
         // Handle keydown events
         const onkeydown = (event: KeyboardEvent) => {
-            if(event.repeat) return
+            if(event.repeat || !desktopControls.isFree()) return
             const keyIndex = keys.indexOf(event.key.toLocaleLowerCase())
             if(keyIndex === -1) return
 

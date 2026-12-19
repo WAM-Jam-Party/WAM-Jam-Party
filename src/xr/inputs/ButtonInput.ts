@@ -1,4 +1,5 @@
 import { Observable, WebXRAbstractMotionController } from "@babylonjs/core"
+import { desktopControls } from "../../app/platform/desktopControls.ts"
 
 
 export interface ButtonInputEvent{
@@ -120,7 +121,7 @@ export class ButtonInput {
 
         // Handle keydown events
         const onkeydown = (event: KeyboardEvent) => {
-            if(event.repeat || event.key.toLocaleLowerCase()!=this.key) return
+            if(event.repeat || event.key.toLocaleLowerCase()!=this.key || !desktopControls.isFree()) return
             this._notify({ button: this, pressed:true, touched:this.state.is_touched })
             isPressed = true
         }

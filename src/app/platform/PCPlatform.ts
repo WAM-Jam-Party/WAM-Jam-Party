@@ -4,6 +4,7 @@ import { ControllerInput } from "../../xr/inputs/ControllerInput.ts";
 import { ButtonInput } from "../../xr/inputs/ButtonInput.ts";
 import { SceneManager } from "../SceneManager.ts";
 import { Platform } from "./Platform.ts";
+import { desktopControls } from "./desktopControls.ts";
 
 /**
  * TODO: a vérifier et déplacer
@@ -88,7 +89,7 @@ export class PCPlatform implements Platform {
         const canvas = scene.getScene().getEngine().getRenderingCanvas()
 
         function startRotate(event: KeyboardEvent){
-            if(event.key !== "Shift") return
+            if(event.key !== "Shift" || !desktopControls.isFree()) return
             if(!rotateEvent){
                 canvas?.requestPointerLock?.()
                 rotateEvent =  (e: MouseEvent)=>{
@@ -367,7 +368,7 @@ function simulateControllers(camera: FreeCamera) {
         event.target instanceof Element && !!event.target.closest(".pc-help-button, .pc-help-panel")
 
     const onMouseDown = (event: MouseEvent) => {
-        if(onOverlay(event)) return
+        if(onOverlay(event) || !desktopControls.isFree()) return
         if(event.button === 0) setTrigger(true)
         else if(event.button === 2) setSqueeze(true)
     }
@@ -382,12 +383,13 @@ function simulateControllers(camera: FreeCamera) {
 
     // Multiplied, not added : a step near the camera has to be smaller than one far from it.
     const onWheel = (event: WheelEvent) => {
+        if(!desktopControls.isFree()) return
         const factor = event.deltaY > 0 ? 1 / HAND_DISTANCE_STEP : HAND_DISTANCE_STEP
         handDistance = Math.min(HAND_DISTANCE_MAX, Math.max(HAND_DISTANCE_MIN, handDistance * factor))
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-        if(event.repeat) return
+        if(event.repeat || !desktopControls.isFree()) return
         if(event.key === " ") switchHand()
         else if(event.key === "e" || event.key === "E") setLower(true)
         else if(event.key === "Control") setUpper(true)
@@ -470,7 +472,7 @@ function onKeyPress(scene: Scene, key: string, callback: () => void) {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-        if(event.code === key) press()
+        if(event.code === key && desktopControls.isFree()) press()
     }
 
     const onKeyUp = (event: KeyboardEvent) => {

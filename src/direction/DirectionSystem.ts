@@ -10,6 +10,7 @@ import { createCameraGizmos } from "./director/CameraGizmos.ts";
 import { DirectorConsole } from "./director/DirectorConsole.ts";
 import { PanelOverlay, installDirectorStyle } from "./director/PanelOverlay.ts";
 import { DirectorDesk } from "./director/DirectorDesk.ts";
+import { RegieView } from "./director/RegieView.ts";
 import { regieMarkup } from "./director/regieMarkup.ts";
 import regieStyle from "./director/regie.scoped.css?inline";
 
@@ -38,7 +39,9 @@ export class DirectionSystem {
     private readonly unsubscribe: Array<() => void> = []
     private console: DirectorConsole | null = null
     private overlay: PanelOverlay | null = null
-    private gizmos: { dispose(): void } | null = null
+    private gizmos: ReturnType<typeof createCameraGizmos> | null = null
+    /** The director's view of the stage, as in the VirtualCam director; null for everyone else. */
+    private regieView: RegieView | null = null
     private desk: DirectorDesk | null = null
     private interface: HTMLElement | null = null
 
@@ -75,12 +78,15 @@ export class DirectionSystem {
         const overlay = this.overlay = new PanelOverlay(document)
         document.body.append(overlay.element)
         const panelView = { render: (model: Parameters<PanelOverlay["render"]>[0]) => { overlay.render(model); this.desk?.render(model) } }
+        const regieView = this.regieView = new RegieView(this.scene, this.view.stage)
         const director = this.console = new DirectorConsole(this.network, this.view, {
             scene: this.scene,
             observer: () => this.scene.activeCamera,
+            goHome: () => regieView.home(),
+            // A gesture on a camera holds the régie view still, and WAM's pointers and movements
             navigation: {
-                suspend: () => { InputManager.getInstance().pointer.disableFor(GESTURE); InputManager.getInstance().movement.disableFor(GESTURE) },
-                resume: () => { InputManager.getInstance().pointer.enableFor(GESTURE); InputManager.getInstance().movement.enableFor(GESTURE) },
+                suspend: () => { regieView.navigation.suspend(); InputManager.getInstance().pointer.disableFor(GESTURE); InputManager.getInstance().movement.disableFor(GESTURE) },
+                resume: () => { regieView.navigation.resume(); InputManager.getInstance().pointer.enableFor(GESTURE); InputManager.getInstance().movement.enableFor(GESTURE) },
             },
             screens: this.screens,
             handedOver: this.handOver(),
@@ -96,7 +102,11 @@ export class DirectionSystem {
         // The director's own cameras are shown at once, ahead of the session while one is dragged
         this.unsubscribe.push(director.registry.subscribe(() => this.render()))
         this.attachCameraPicking(director)
-        this.desk = new DirectorDesk(document, director, { scene: this.scene, view: this.view, observer: this.scene.activeCamera!, togglePanel: () => this.toggleConsole() })
+        const gizmos = this.gizmos
+        this.desk = new DirectorDesk(document, director, {
+            scene: this.scene, view: this.view, regieView, container: this.interface!,
+            isOverHandle: (x, y) => gizmos.isOver(x, y), togglePanel: () => this.toggleConsole(),
+        })
         return director
     }
 
@@ -131,6 +141,7 @@ export class DirectionSystem {
         this.gizmos?.dispose()
         this.desk?.dispose()
         this.console?.dispose()
+        this.regieView?.dispose()
         this.screens.dispose()
         this.overlay?.dispose()
         this.interface?.remove()

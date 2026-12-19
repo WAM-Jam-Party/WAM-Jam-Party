@@ -5,6 +5,7 @@ import type { DirectionSnapshot } from "./domain/directionState.ts";
 import { screenSurfaceOffset } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
 import type { ScreenDefinition } from "./regie/packages/stage-kit/src/domain/screens/screenDefinition.ts";
 import { frustumSegments } from "./regie/src/domain/cameras/frustumSegments.ts";
+import { cameraLabel } from "./regie/src/infrastructure/babylon/ui/cameraLabel.ts";
 
 /**
  * Turn of the director's stage in the world. Its audience stands towards -z; turned by -90°, it stands
@@ -40,9 +41,12 @@ export function isProjectedInWam(metadata: unknown): boolean {
 interface CameraRig {
     readonly root: B.TransformNode
     readonly camera: B.FreeCamera
+    readonly body: B.Mesh
     readonly label: B.Mesh
-    readonly labelTexture: B.DynamicTexture
+    readonly labelTexture: B.RawTexture
     readonly labelMaterial: B.StandardMaterial
+    /** Whether the case and the label are drawn as the selected camera's */
+    selected: boolean
     shown: string
 }
 
@@ -71,7 +75,9 @@ export class DirectionView {
     private readonly rigs = new Map<number, CameraRig>()
     private readonly screens = new Map<number, ScreenSurface>()
     private readonly shell: B.StandardMaterial
+    private readonly selectedShell: B.StandardMaterial
     private readonly lens: B.StandardMaterial
+    private readonly handle: B.StandardMaterial
     private readonly frameMaterial: B.StandardMaterial
 
     constructor(scene: B.Scene, groundHeight: number) {
@@ -82,8 +88,11 @@ export class DirectionView {
         const middle = B.Vector3.TransformCoordinates(new B.Vector3(0, stageLayout.height, stageLayout.centerZ), B.Matrix.RotationY(STAGE_YAW))
         this.root.position.set(-middle.x, groundHeight - middle.y, -middle.z)
 
-        this.shell = this.flatMaterial("direction-camera-shell", "#2b2f36")
-        this.lens = this.flatMaterial("direction-camera-lens", "#0d0f12")
+        // The cases of the director's capture cameras (createCaptureCameras), the selected one lit in orange
+        this.shell = this.caseMaterial("direction-camera-shell", "#477685")
+        this.selectedShell = this.caseMaterial("direction-camera-selected", "#dc9b33", true)
+        this.lens = this.caseMaterial("direction-camera-lens", "#10232f")
+        this.handle = this.caseMaterial("direction-camera-handle", "#a8b7c2")
         this.frameMaterial = this.flatMaterial("direction-screen-frame", "#15171b")
     }
 
@@ -97,30 +106,41 @@ export class DirectionView {
         for (const [id, surface] of this.screens) if (!screens.has(id)) { this.disposeScreen(surface); this.screens.delete(id) }
         for (const screen of snapshot.screens) this.showScreen(screen)
         this.cameras = new Map(snapshot.cameras.map(camera => [camera.id, camera]))
-        this.refreshAids()
+        this.refreshSelection()
     }
 
     private camerasPickable = false
     private camerasVisible = false
     private cameras = new Map<number, CameraDefinition>()
-    private aidsCamera: number | null = null
-    private aids: { key: string, mesh: B.LinesMesh } | null = null
+    /** The director's selected camera, drawn in orange, and whether its frame is shown (AIDES). */
+    private selectedCamera: number | null = null
+    private aidsVisible = false
+    private frustum: { key: string, mesh: B.LinesMesh } | null = null
 
-    private refreshAids(): void {
-        const camera = this.aidsCamera === null ? undefined : this.cameras.get(this.aidsCamera)
+    private refreshSelection(): void {
+        for (const [id, rig] of this.rigs) {
+            const selected = id === this.selectedCamera
+            if (selected === rig.selected) continue
+            rig.selected = selected
+            rig.body.material = selected ? this.selectedShell : this.shell
+            rig.labelTexture.update(cameraLabel(id, selected))
+        }
+        // The frame of the selected camera, as the director draws it: its axis and frustum, in yellow
+        const camera = this.selectedCamera === null || !this.aidsVisible ? undefined : this.cameras.get(this.selectedCamera)
         const rig = camera ? this.rigs.get(camera.id) : undefined
         const key = camera && rig ? `${camera.id}:${camera.fovDegrees}:${camera.near}` : ""
-        if (this.aids?.key === key) return
-        this.aids?.mesh.dispose()
-        this.aids = null
+        if (this.frustum?.key === key) return
+        this.frustum?.mesh.dispose()
+        this.frustum = null
         if (!camera || !rig) return
         const lines = frustumSegments(camera.fovDegrees, camera.near).map(line => line.map(point => B.Vector3.FromArray(point)))
-        const mesh = B.MeshBuilder.CreateLineSystem(`direction-camera-${camera.id}-aids`, { lines }, this.scene)
-        mesh.color = B.Color3.FromHexString("#ffd166")
+        const mesh = B.MeshBuilder.CreateLineSystem(`direction-camera-${camera.id}-frustum`, { lines }, this.scene)
+        mesh.color = B.Color3.FromHexString("#f2b64c")
         mesh.parent = rig.root
         mesh.isPickable = false
+        mesh.isVisible = this.camerasVisible
         mesh.metadata = { category: CAMERA_HELPER, cameraId: camera.id }
-        this.aids = { key, mesh }
+        this.frustum = { key, mesh }
     }
 
     /** The node carrying the director's stage: its coordinates are those of the VirtualCam director. */
@@ -149,12 +169,13 @@ export class DirectionView {
     }
 
     /**
-     * Shows the framing aid of a camera, its axis and frustum in yellow, as the director does for the selected
-     * camera; null hides it. Only drawn for the participant who asks.
+     * Draws the director's selected camera in orange, with its frame (axis and frustum, in yellow) when the aids are
+     * shown, as the director does; null selects none. Only drawn for the participant who asks.
      */
-    showAids(camera: number | null): void {
-        this.aidsCamera = camera
-        this.refreshAids()
+    showSelection(camera: number | null, aidsVisible: boolean): void {
+        this.selectedCamera = camera
+        this.aidsVisible = aidsVisible
+        this.refreshSelection()
     }
 
     /** The screens, as the routing of the VirtualCam director drives them: their surface and its material. */
@@ -168,13 +189,13 @@ export class DirectionView {
     }
 
     dispose(): void {
-        this.aids?.mesh.dispose()
-        this.aids = null
+        this.frustum?.mesh.dispose()
+        this.frustum = null
         for (const id of [...this.rigs.keys()]) this.removeRig(id)
         for (const surface of this.screens.values()) this.disposeScreen(surface)
         this.screens.clear()
         this.root.dispose()
-        for (const material of [this.shell, this.lens, this.frameMaterial]) material.dispose()
+        for (const material of [this.shell, this.selectedShell, this.lens, this.handle, this.frameMaterial]) material.dispose()
     }
 
     // ---- Cameras ----
@@ -193,8 +214,7 @@ export class DirectionView {
         rig.camera.maxZ = definition.far
         // A billboard ignores the rotation of its parent, so the label is placed in world coordinates
         const [x, y, z] = definition.pose.position
-        B.Vector3.TransformCoordinatesFromFloatsToRef(x, y + .7, z, this.root.computeWorldMatrix(true), rig.label.position)
-        this.drawLabel(rig, `C${definition.id}`)
+        B.Vector3.TransformCoordinatesFromFloatsToRef(x, y + .95, z, this.root.computeWorldMatrix(true), rig.label.position)
     }
 
     private createRig(id: number): CameraRig {
@@ -208,7 +228,7 @@ export class DirectionView {
         camera.rotationQuaternion = B.Quaternion.Identity()
         camera.fovMode = B.Camera.FOVMODE_VERTICAL_FIXED
 
-        // A camera case looking along +z, as the director draws it
+        // A camera case looking along +z, with its lens and handle, as the director draws it
         const body = B.MeshBuilder.CreateBox(`direction-camera-${id}-body`, { width: .8, height: .55, depth: .9 }, this.scene)
         body.parent = root
         body.material = this.shell
@@ -217,40 +237,34 @@ export class DirectionView {
         lens.rotation.x = Math.PI / 2
         lens.position.z = .62
         lens.material = this.lens
+        const handle = B.MeshBuilder.CreateBox(`direction-camera-${id}-handle`, { width: .12, height: .15, depth: .55 }, this.scene)
+        handle.parent = root
+        handle.position.y = .35
+        handle.material = this.handle
 
-        const label = B.MeshBuilder.CreatePlane(`direction-camera-${id}-label`, { width: .6, height: .3 }, this.scene)
+        // Its « Cn » label, drawn in pixels as the director draws it, lit in orange when selected
+        const label = B.MeshBuilder.CreatePlane(`direction-camera-${id}-label`, { width: 1.4, height: .7 }, this.scene)
         label.billboardMode = B.Mesh.BILLBOARDMODE_ALL
-        const labelTexture = new B.DynamicTexture(`direction-camera-${id}-label`, { width: 128, height: 64 }, this.scene, false)
-        labelTexture.hasAlpha = true
+        const labelTexture = B.RawTexture.CreateRGBATexture(cameraLabel(id, false), 128, 64, this.scene, false, false, B.Texture.NEAREST_SAMPLINGMODE)
+        labelTexture.name = `direction-camera-${id}-label`
         const labelMaterial = new B.StandardMaterial(`direction-camera-${id}-label`, this.scene)
         labelMaterial.disableLighting = true
+        labelMaterial.specularColor.setAll(.12)
+        labelMaterial.diffuseColor = B.Color3.Black()
+        labelMaterial.emissiveColor = B.Color3.Black()
         labelMaterial.emissiveTexture = labelTexture
-        labelMaterial.opacityTexture = labelTexture
         labelMaterial.backFaceCulling = false
         label.material = labelMaterial
 
-        for (const mesh of [body, lens, label]) {
+        for (const mesh of [body, lens, handle, label]) {
             mesh.metadata = { category: CAMERA_HELPER, cameraId: id }
             mesh.isPickable = this.camerasPickable
             mesh.isVisible = this.camerasVisible
         }
 
-        const rig: CameraRig = { root, camera, label, labelTexture, labelMaterial, shown: "" }
+        const rig: CameraRig = { root, camera, body, label, labelTexture, labelMaterial, selected: false, shown: "" }
         this.rigs.set(id, rig)
         return rig
-    }
-
-    private drawLabel(rig: CameraRig, text: string): void {
-        const context = rig.labelTexture.getContext() as CanvasRenderingContext2D
-        context.clearRect(0, 0, 128, 64)
-        context.fillStyle = "rgba(10, 12, 16, .8)"
-        context.fillRect(0, 0, 128, 64)
-        context.fillStyle = "#ffd166"
-        context.font = "bold 40px sans-serif"
-        context.textAlign = "center"
-        context.textBaseline = "middle"
-        context.fillText(text, 64, 34)
-        rig.labelTexture.update()
     }
 
     private removeRig(id: number): void {
@@ -306,6 +320,18 @@ export class DirectionView {
         screen.material.dispose()
         screen.surface.dispose()
         screen.frame.dispose()
+    }
+
+    /** A material of the camera cases, as the director's model groups make them. */
+    private caseMaterial(name: string, color: string, emissive = false): B.StandardMaterial {
+        const material = new B.StandardMaterial(name, this.scene)
+        material.diffuseColor = B.Color3.FromHexString(color)
+        material.specularColor.setAll(.12)
+        if (emissive) {
+            material.disableLighting = true
+            material.emissiveColor = material.diffuseColor
+        }
+        return material
     }
 
     private flatMaterial(name: string, color: string): B.StandardMaterial {

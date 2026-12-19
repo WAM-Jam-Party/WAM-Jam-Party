@@ -20,13 +20,20 @@ import type { DirectionView } from "../DirectionView.ts";
 import type { DirectorConsole } from "./DirectorConsole.ts";
 import { createCameraShots } from "./createCameraShots.ts";
 import { createCameraPreview } from "./createCameraPreview.ts";
+import { attachSceneContextMenu } from "./attachSceneContextMenu.ts";
+import { attachCameraControls } from "../regie/src/infrastructure/babylon/interaction/attachCameraControls.ts";
+import type { RegieView } from "./RegieView.ts";
 
 /** What the desk needs from WAM besides the console. */
 export interface DirectorDeskHost {
     readonly scene: B.Scene
     readonly view: DirectionView
-    /** The director's point of view, which the camera preview stands in front of. */
-    readonly observer: B.Camera
+    /** The régie view, where the mouse and the keyboard work the cameras as in the VirtualCam director. */
+    readonly regieView: RegieView
+    /** The element holding the interface of the régie, where its menus are added. */
+    readonly container: HTMLElement
+    /** Editing handle under the pointer (canvas pixels): a click there drags the camera, it does not pick another. */
+    isOverHandle(x: number, y: number): boolean
     /** Opens or closes the panel; returns whether it is open. */
     togglePanel(): boolean
 }
@@ -57,24 +64,52 @@ export class DirectorDesk {
             this.detach.push(() => element?.removeEventListener(type, listener))
         }
 
-        // The header of the régie: the panel, a camera added or removed (WAM has no right click in the scene)
+        // The header of the régie: the panel, which brings the régie view, the régie view itself, and a camera added
+        // or removed where the director looks (the right click of the régie view does it where the pointer is)
+        const { regieView } = host
         const panelButton = document.getElementById("director-panel-open")
-        on("director-panel-open", "click", () => panelButton?.setAttribute("aria-expanded", String(host.togglePanel())))
+        on("director-panel-open", "click", () => {
+            const open = host.togglePanel()
+            panelButton?.setAttribute("aria-expanded", String(open))
+            if (open) regieView.enter()
+        })
+        on("regie-view", "click", () => { if (regieView.active) regieView.leave(); else regieView.enter() })
         on("camera-add", "click", () => console.addCameraAhead())
         on("camera-remove", "click", () => console.removeSelectedCamera())
         on("home-view", "click", () => console.goHome())
         const showHelp = () => { void panel.activate("help") }
         on("show-help", "click", showHelp)
         this.detach.push(attachHelpDismiss(document, () => panel.model().helpVisible, showHelp))
-        // R and H, as on the director's canvas
+        // R brings the régie view back to its start from anywhere; H shows or hides the aids. In the régie view the
+        // director's own camera controls hear H (attachCameraControls).
         const keys = (event: KeyboardEvent) => {
             const target = event.target as HTMLElement | null
             if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "")) return
             if (event.key.toLowerCase() === "r") { event.preventDefault(); console.goHome() }
-            if (event.key.toLowerCase() === "h") { event.preventDefault(); registry.setAidsVisible(!registry.snapshot().aidsVisible) }
+            if (event.key.toLowerCase() === "h" && !regieView.active) { event.preventDefault(); registry.setAidsVisible(!registry.snapshot().aidsVisible) }
         }
         document.addEventListener("keydown", keys)
         this.detach.push(() => document.removeEventListener("keydown", keys))
+
+        // In the régie view, the mouse works as in the VirtualCam director: a click on a case selects its camera, a
+        // right click opens the scene menu (project a camera, add a camera there, remove one)
+        const canvas = host.scene.getEngine().getRenderingCanvas()!
+        const regieButton = document.getElementById("regie-view")
+        let regieControls: Array<() => void> = []
+        const followRegieView = (active: boolean) => {
+            regieControls.forEach(detach => detach())
+            regieControls = []
+            regieButton?.setAttribute("aria-pressed", String(active))
+            const label = regieButton?.querySelector("span:last-child")
+            if (label) label.textContent = active ? "Quitter la vue régie" : "Vue régie"
+            if (!active) return
+            const observer = regieView.observer
+            regieControls.push(attachCameraControls(canvas, registry, observer, editor, (x, y) => host.isOverHandle(x, y)))
+            regieControls.push(attachSceneContextMenu(canvas, observer, view.stage, host.container, projection, outputs, console.catalog, (message, error) => panel.announce(message, error)))
+        }
+        followRegieView(regieView.active)
+        this.detach.push(regieView.subscribe(followRegieView))
+        this.detach.push(() => regieControls.forEach(detach => detach()))
 
         this.detach.push(attachFeedQuality(document, quality => console.setQuality(quality as FeedQuality), director))
 
@@ -96,7 +131,7 @@ export class DirectorDesk {
         }))
 
         // Camera preview: any camera, on air or not, through its own view
-        const cameraPreview = createCameraPreview(host.scene, host.observer, id => view.captureCamera(id))
+        const cameraPreview = createCameraPreview(host.scene, () => host.scene.activeCamera!, id => view.captureCamera(id))
         this.detach.push(() => cameraPreview.dispose())
         this.detach.push(attachCameraPreview(document, {
             surface: cameraPreview, editor,

@@ -12,14 +12,17 @@ export const cameraPreviewSize = Object.freeze({ width: 960, height: 540 });
 export const cameraPreviewGroup = 2;
 
 /**
- * WAM's copy of the VirtualCam director's `createCameraPreview`, changed in one place only (marked WAM): the
- * preview films the world of WAM, as the screens do. The director's own version films only its concert's meshes.
+ * WAM's copy of the VirtualCam director's `createCameraPreview`, changed in two places (marked WAM): the preview
+ * films the world of WAM, as the screens do, where the director's own version films only its concert's meshes; and
+ * it stands in front of whichever camera the director looks through (the régie view or the player's), read anew at
+ * every frame, where the director has only one.
  *
  * Camera preview (addition of 16 December 2026): one off-air feed of the chosen capture camera, shown on a plane in
  * front of the observer exactly behind the HTML window's video area. Rendered only while the window is open.
  */
-export function createCameraPreview(scene: Scene, observer: Camera, cameraOf: (id: number) => Camera | undefined) {
+export function createCameraPreview(scene: Scene, viewer: () => Camera, cameraOf: (id: number) => Camera | undefined) {
   const engine = scene.getEngine();
+  let observer = viewer(); // WAM
   let id: number | null = null, rectOf: (() => ViewRect | null) | null = null, disposed = false;
   const first = cameraOf(1) ?? observer;
   const feed = createWamCameraFeed(scene, first, cameraPreviewSize); // WAM
@@ -35,6 +38,7 @@ export function createCameraPreview(scene: Scene, observer: Camera, cameraOf: (i
   surface.material = material;
   surface.setEnabled(false);
   const update = () => {
+    observer = viewer(); if (surface.parent !== observer) surface.parent = observer; // WAM
     const camera = id === null ? undefined : cameraOf(id), rect = rectOf?.() ?? null;
     const shown = !!rect && !!camera;
     if (camera && feed.texture.activeCamera !== camera) feed.texture.activeCamera = camera;

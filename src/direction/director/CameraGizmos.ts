@@ -54,6 +54,11 @@ export function createCameraGizmos(scene: B.Scene, view: DirectionView, registry
 
     let disposed = false
     return {
+        /** Editing handle under the pointer: the drawn arrows and rings, or their wider invisible grips as well. */
+        isOver(x: number, y: number, grips = true): boolean {
+            return !disposed && editor.snapshot().mode !== null && layer.pickingEnabled &&
+                !!layer.utilityLayerScene.pick(x, y, mesh => mesh.isPickable && mesh.isEnabled() && mesh.isVisible && (grips || mesh.visibility > 0), false, scene.activeCamera)?.hit
+        },
         dispose() {
             if (disposed) return
             disposed = true

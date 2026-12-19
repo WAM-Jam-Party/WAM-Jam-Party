@@ -3,7 +3,6 @@ import { CameraRegistry } from "../regie/src/domain/cameras/cameraRegistry.ts";
 import { createCameraPresets } from "../regie/src/domain/cameras/cameraPresets.ts";
 import type { CameraDefinition, CameraId, Position3 } from "../regie/src/domain/cameras/cameraDefinition.ts";
 import { placementPosition } from "../regie/src/domain/cameras/cameraPlacement.ts";
-import { observerView } from "../regie/src/domain/cameras/observerView.ts";
 import { RoutingDirector } from "../regie/src/application/commands/routingDirector.ts";
 import { CameraEditor } from "../regie/src/application/commands/cameraEditor.ts";
 import type { EditingNavigation } from "../regie/src/application/commands/cameraEditor.ts";
@@ -43,8 +42,10 @@ const PUBLISH_INTERVAL_MS = 50
 /** What the console needs from WAM, beyond the shared set up and its view. */
 export interface DirectorConsoleHost {
     readonly scene: B.Scene
-    /** The point of view of the director, moved by VUE RÉGIE. */
+    /** The camera the director looks through now: the régie view, or the player's. */
     observer(): B.Camera | null
+    /** VUE RÉGIE: the director's starting view of the stage, through the régie view. */
+    goHome(): void
     /** Stops and gives back the director's movements and pointers while a gesture is under way. */
     readonly navigation: EditingNavigation
     /** The screens of this computer, which the console drives from now on. */
@@ -166,11 +167,11 @@ export class DirectorConsole {
         })
         this.panel = new DirectorPanel(this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, this.projection, this.outputs, this.receiver?.destination, false)
 
-        // The cameras of the registry go to the session; the aids follow the selection, shown from the start
+        // The cameras of the registry go to the session; the selection and its aids are drawn, shown from the start
         const opening = this.registry.snapshot()
-        this.view.showAids(opening.aidsVisible ? opening.selectedId : null)
+        this.view.showSelection(opening.selectedId, opening.aidsVisible)
         this.unsubscribe.push(this.registry.subscribe(snapshot => {
-            this.view.showAids(snapshot.aidsVisible ? snapshot.selectedId : null)
+            this.view.showSelection(snapshot.selectedId, snapshot.aidsVisible)
             this.publishCameras()
         }))
         this.view.setCamerasPickable(true)
@@ -185,18 +186,8 @@ export class DirectorConsole {
 
     /** VUE RÉGIE: the director's overall view of the stage, the same as in the VirtualCam director. */
     goHome(): void {
-        const observer = this.host.observer()
-        if (!observer) return
-        const { alpha, beta, radius, target } = observerView
-        const local = new B.Vector3(
-            target[0] + radius * Math.cos(alpha) * Math.sin(beta),
-            target[1] + radius * Math.cos(beta),
-            target[2] + radius * Math.sin(alpha) * Math.sin(beta),
-        )
-        const world = this.view.stage.computeWorldMatrix(true)
-        observer.position.copyFrom(B.Vector3.TransformCoordinates(local, world))
-        const aim = B.Vector3.TransformCoordinates(B.Vector3.FromArray(target), world)
-        if (observer instanceof B.TargetCamera) observer.setTarget(aim)
+        this.editor.cancel()
+        this.host.goHome()
     }
 
     /**
@@ -257,7 +248,7 @@ export class DirectorConsole {
         this.generalView.dispose()
         this.editor.dispose()
         this.director.dispose()
-        this.view.showAids(null)
+        this.view.showSelection(null, false)
         this.view.setCamerasPickable(false)
     }
 

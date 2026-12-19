@@ -10,6 +10,7 @@ import { Node3dManager } from "./node3d/Node3dManager.ts";
 import { PlayerManager } from "./PlayerManager.ts";
 import { GROUND_HEIGHT, SceneManager } from "./SceneManager.ts";
 import { DirectionSystem } from "../direction/DirectionSystem.ts";
+import type { DirectionAudience } from "../direction/DirectionSystem.ts";
 import { Serialization } from "./node3d/Serialization.ts";
 import { UIManager } from "./UIManager.ts";
 import { AvatarSystem } from "./social/AvatarSystem.ts";
@@ -65,6 +66,9 @@ export class App {
     /** The shared document of the session, set by {@link start} */
     private doc?: Doc
 
+    /** How the director's projection reaches this participant, set by {@link start} */
+    private audience?: DirectionAudience
+
     /**
      * Gives this participant the régie or takes it back, while the session goes on: the server holds a
      * single director's seat per session (see server-config/directorSeat.js), so the owner designating
@@ -76,7 +80,7 @@ export class App {
         for (const [field, value] of Object.entries(roleAwareness(this.role))) {
             NetworkRoomSystem.getInstance().getAwareness().setLocalStateField(field, value)
         }
-        DirectionSystem.initialize(SceneManager.getInstance().getScene(), this.doc, this.role, GROUND_HEIGHT)
+        DirectionSystem.initialize(SceneManager.getInstance().getScene(), this.doc, this.role, GROUND_HEIGHT, this.audience!)
         if (HandMenuSystem._instance) HandMenuSystem.getInstance().setRoleLabel(roleLabel(this.role))
         console.info(isDirector ? "[App] You now direct the cameras of this session" : "[App] You no longer direct the cameras of this session")
     }
@@ -172,8 +176,12 @@ export class App {
         if(platform.doShowEnvironment??true) SceneManager.getInstance().createGround() 
         if(platform.doCreateDefaultLights??true) SceneManager.getInstance().createLights()
 
-        // The screens and capture cameras of the director: seen by everyone, changed by the director alone
-        DirectionSystem.initialize(SceneManager.getInstance().getScene(), doc, this.role, GROUND_HEIGHT)
+        // The régie for the director, the projection for the spectators, nothing of it for the musicians
+        this.audience = {
+            awareness: NetworkRoomSystem.getInstance().getAwareness(),
+            listen: camera => audioEngine.listener.attach(camera),
+        }
+        DirectionSystem.initialize(SceneManager.getInstance().getScene(), doc, this.role, GROUND_HEIGHT, this.audience)
             
         report("Preparing collaboration tools")
         await Promise.all([
@@ -189,6 +197,8 @@ export class App {
                 NetworkEventBus.getInstance(),
                 username,
                 usercolor,
+                // A spectator watches through the director's projection, from nowhere in the world
+                !(this.role.role === "spectator" && !this.role.isDirector),
             ),
             ShopMenuSystem.initialize(
                 SceneManager.getInstance(),

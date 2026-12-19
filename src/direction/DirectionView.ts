@@ -32,10 +32,13 @@ export function isFilmedInWam(metadata: unknown): boolean {
     return !NOT_FILMED.has((metadata as { category?: string } | null)?.category ?? "")
 }
 
-/** What the general projection films: the screens too, as in the VirtualCam director, never the cameras. */
+/**
+ * What the general projection films: the world as the spectators have it, so without the screens and the cameras,
+ * which are the director's own. The VirtualCam director films its screens too; here they stand in the director's
+ * world only, and the projection shows what the spectators see.
+ */
 export function isProjectedInWam(metadata: unknown): boolean {
-    const category = (metadata as { category?: string } | null)?.category
-    return category !== CAMERA_HELPER && category !== CAMERA_PREVIEW
+    return isFilmedInWam(metadata)
 }
 
 interface CameraRig {

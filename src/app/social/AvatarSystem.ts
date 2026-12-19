@@ -30,6 +30,8 @@ export class AvatarSystem {
         readonly events: NetworkEventBus,
         readonly username: string,
         readonly usercolor: Color3,
+        /** Whether this participant stands in the world for the others to see: a spectator only watches. */
+        readonly present: boolean = true,
     ){
         this.shared = new AvaterShared(scene.getScene())
     }
@@ -61,7 +63,7 @@ export class AvatarSystem {
         avatar.randomize_skin()
         avatar.setColor(this.usercolor.toColor4(1))
         avatar.setName(this.username)
-        this.manager.add(id, avatar, this.network.rooms.getAwareness().getLocalState()!["playerId"] as string)
+        if (this.present) this.manager.add(id, avatar, this.network.rooms.getAwareness().getLocalState()!["playerId"] as string)
 
         this.events.on("PLAYER_DELETED",({playerId})=>{
             for(const [id, _] of this.manager.entries()){

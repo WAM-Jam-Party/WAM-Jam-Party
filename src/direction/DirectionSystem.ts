@@ -33,22 +33,25 @@ export interface DirectionAudience {
  * The direction of the session: the capture cameras and the screens of the VirtualCam director, changed by the
  * director alone.
  *
+ * The screens are the giant screens of the concert, part of its set as in the VirtualCam director: they stand in
+ * everyone's world and show what the director puts on air (DIFFUSER). The rest is the director's own tools.
+ *
  * Each role sees its own part of it:
- * - the director: WAM's interface, and on top of it the cameras, the screens and the interface of the VirtualCam
- *   director over the view (#wj-regie): its RÉGIE group, top left, its panel, its effect gallery, camera preview,
- *   recorded movements, projection and help. The console runs the director's own commands (DirectorConsole,
- *   DirectorDesk);
- * - the musicians: WAM's interface only, nothing of the régie;
- * - the spectators: nothing of WAM, only what the director projects, and a waiting screen until then
- *   (SpectatorView).
+ * - the director: WAM's interface, the screens, and on top of them the cameras and the interface of the
+ *   VirtualCam director over the view (#wj-regie): its RÉGIE group, top left, its panel, its effect gallery,
+ *   camera preview, recorded movements, projection and help. The console runs the director's own commands
+ *   (DirectorConsole, DirectorDesk);
+ * - the musicians: WAM's interface and the screens, nothing of the director's tools;
+ * - the spectators: nothing of WAM, only what the director projects (PROJETER), screens included when the
+ *   projected view films them, and a waiting screen until then (SpectatorView).
  */
 export class DirectionSystem {
     private static _instance?: DirectionSystem
 
     readonly network: DirectionNetwork
     readonly view: DirectionView
-    /** The screens of the director's computer, driven by the director's routing and passage engine; null for everyone else. */
-    readonly screens: DirectionScreens | null
+    /** The screens of this computer, driven by the director's routing and passage engine. */
+    readonly screens: DirectionScreens
     /** What a spectator sees; null for everyone else. */
     readonly spectator: SpectatorView | null = null
     private readonly awareness: ProjectionAwareness
@@ -71,18 +74,13 @@ export class DirectionSystem {
         this.awareness = audience.awareness
         this.network = new DirectionNetwork(doc, role.isDirector)
         this.view = new DirectionView(scene, groundHeight)
-        if (role.isDirector) {
-            // The cameras and the screens are the director's tools: nobody else has them in their world
-            this.view.setCamerasVisible(true)
-            this.unsubscribe.push(this.network.subscribe(() => this.render()))
-            this.screens = new DirectionScreens(scene, this.view, document)
-            this.follower = new DirectionFollower(this.network, this.screens)
-            this.createInterface(document)
-        } else {
-            this.screens = null
-            this.follower = null
-            if (role.role === "spectator") this.spectator = new SpectatorView(scene, this.view.stage, audience.awareness, document, audience.listen)
-        }
+        // The cameras are the director's tools: the others only see what they film, on the screens
+        this.view.setCamerasVisible(role.isDirector)
+        this.unsubscribe.push(this.network.subscribe(() => this.render()))
+        this.screens = new DirectionScreens(scene, this.view, document)
+        this.follower = new DirectionFollower(this.network, this.screens)
+        if (role.isDirector) this.createInterface(document)
+        else if (role.role === "spectator") this.spectator = new SpectatorView(scene, this.view.stage, audience.awareness, document, audience.listen)
         scene.onDisposeObservable.addOnce(() => this.dispose())
     }
 
@@ -102,7 +100,7 @@ export class DirectionSystem {
 
     /** The director's console, built at its first use; null for everyone else. */
     directorConsole(): DirectorConsole | null {
-        if (this.console || !this.network.canDirect || !this.screens) return this.console
+        if (this.console || !this.network.canDirect) return this.console
         const overlay = this.overlay = new PanelOverlay(document)
         document.body.append(overlay.element)
         const panelView = { render: (model: Parameters<PanelOverlay["render"]>[0]) => { overlay.render(model); this.desk?.render(model) } }
@@ -153,7 +151,7 @@ export class DirectionSystem {
     screensState(): { onAir: number[], following: boolean, playing: string | null, phase: string | null } {
         const state = this.follower?.state()
         const phase = this.console?.director.transitionSnapshot().phase ?? state?.phase ?? null
-        return { onAir: this.screens?.camerasOnAir() ?? [], following: !!this.follower, playing: state?.playing ?? null, phase }
+        return { onAir: this.screens.camerasOnAir(), following: !!this.follower, playing: state?.playing ?? null, phase }
     }
 
     /** Opens or closes the console's panel over the view. */
@@ -174,7 +172,7 @@ export class DirectionSystem {
         this.desk?.dispose()
         this.console?.dispose()
         this.regieView?.dispose()
-        this.screens?.dispose()
+        this.screens.dispose()
         this.overlay?.dispose()
         this.interface?.remove()
         this.view.dispose()

@@ -746,8 +746,35 @@ function ownedSession(req, res) {
 }
 
 /**
+ * The users the owner can designate as director: the owner, the collaborators they invited, and the
+ * signed-in users connected to the session now (guests have no account to designate). The current
+ * director is kept in the list, so it always shows who directs.
+ * @returns {Array<{ id: string, username: string, owner: boolean, collaborator: boolean, connected: boolean }>}
+ */
+function directorCandidates(db, session) {
+    const byId = new Map();
+    const add = (user, field) => {
+        if (!user) return;
+        const entry = byId.get(user.id) ?? { id: user.id, username: user.username, owner: false, collaborator: false, connected: false };
+        if (field) entry[field] = true;
+        byId.set(user.id, entry);
+    };
+    add(db.prepare('SELECT id, username FROM users WHERE id = ?').get(session.owner_id), 'owner');
+    for (const user of db.prepare(`
+        SELECT u.id, u.username FROM authorized_users au JOIN users u ON au.user_id = u.id WHERE au.session_id = ?
+    `).all(session.id)) add(user, 'collaborator');
+    for (const user of db.prepare(`
+        SELECT DISTINCT u.id, u.username FROM session_participants sp JOIN users u ON sp.user_id = u.id
+        WHERE sp.session_id = ? AND datetime(sp.last_heartbeat) > datetime('now', '-30 seconds')
+    `).all(session.id)) add(user, 'connected');
+    if (session.director_user_id) add(db.prepare('SELECT id, username FROM users WHERE id = ?').get(session.director_user_id));
+    return [...byId.values()].sort((a, b) => Number(b.owner) - Number(a.owner) || a.username.localeCompare(b.username));
+}
+
+/**
  * GET /api/sessions/:id/director
- * The director of a session, null when none is designated. Owner only.
+ * The director of a session, null when none is designated, and the users who can be designated
+ * (see directorCandidates). Owner only.
  */
 router.get('/:id/director', requireAuth, (req, res) => {
     try {
@@ -756,7 +783,7 @@ router.get('/:id/director', requireAuth, (req, res) => {
         const director = session.director_user_id
             ? getDb().prepare('SELECT id, username FROM users WHERE id = ?').get(session.director_user_id) ?? null
             : null;
-        res.json({ director });
+        res.json({ director, candidates: directorCandidates(getDb(), session) });
     } catch (error) {
         console.error('[Sessions] Get director error:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -766,7 +793,8 @@ router.get('/:id/director', requireAuth, (req, res) => {
 /**
  * PUT /api/sessions/:id/director
  * Designate the director of a session, replacing the previous one. Owner only.
- * Body: { username: string }. The owner may designate themselves.
+ * Body: { username: string }, one of the candidates (see directorCandidates): the owner themselves,
+ * a collaborator, or a signed-in user connected to the session.
  */
 router.put('/:id/director', requireAuth, (req, res) => {
     try {
@@ -778,6 +806,9 @@ router.put('/:id/director', requireAuth, (req, res) => {
         const db = getDb();
         const user = db.prepare('SELECT id, username FROM users WHERE username = ?').get(username);
         if (!user) return res.status(404).json({ error: 'User not found' });
+        if (!directorCandidates(db, session).some(candidate => candidate.id === user.id)) {
+            return res.status(400).json({ error: 'The director must be the owner, a collaborator or a participant of the session' });
+        }
 
         db.prepare("UPDATE sessions SET director_user_id = ?, updated_at = datetime('now') WHERE id = ?").run(user.id, req.params.id);
         res.json({ director: user });

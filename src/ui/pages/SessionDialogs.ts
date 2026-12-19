@@ -101,7 +101,10 @@ export async function showCollaboratorsDialog(target: DialogTarget, api: ApiClie
 
 /**
  * Show who directs the cameras of a session, and let the owner designate another user or nobody.
- * The director keeps what a musician may do and also controls the cameras (see server-config/roles.js).
+ * The director is picked from a list: the owner, the collaborators they invited and the signed-in
+ * users connected to the session now (the server decides who is in it, see directorCandidates in
+ * server-config/routes/sessions.js). The director keeps what a musician may do and also controls the
+ * cameras (see server-config/roles.js).
  */
 export async function showDirectorDialog(target: DialogTarget, api: ApiClient, sessionId: string, onChange?: () => void): Promise<void> {
     const { content, close } = target;
@@ -109,67 +112,97 @@ export async function showDirectorDialog(target: DialogTarget, api: ApiClient, s
         <h2 class="wj-modal-title">Director</h2>
         <p class="wj-modal-text" id="wj-director-current">Loading...</p>
         <div class="wj-form-group">
-            <label class="wj-label" for="wj-director-username">Designate a director</label>
-            <input class="wj-input" type="text" id="wj-director-username" placeholder="Username, yours included" />
+            <label class="wj-label" for="wj-director-choice">Designate a director</label>
+            <select class="wj-input" id="wj-director-choice" disabled></select>
         </div>
         <div class="wj-error" id="wj-director-error"></div>
         <div class="wj-modal-actions">
             <button class="wj-btn wj-btn-secondary" id="wj-director-close">Close</button>
             <button class="wj-btn wj-btn-secondary" id="wj-director-remove">Remove director</button>
-            <button class="wj-btn wj-btn-primary" id="wj-director-submit">Designate</button>
+            <button class="wj-btn wj-btn-primary" id="wj-director-submit" disabled>Designate</button>
         </div>
     `;
     const current = content.querySelector('#wj-director-current') as HTMLElement;
-    const usernameInput = content.querySelector('#wj-director-username') as HTMLInputElement;
+    const choice = content.querySelector('#wj-director-choice') as HTMLSelectElement;
     const errorEl = content.querySelector('#wj-director-error') as HTMLElement;
     const removeButton = content.querySelector('#wj-director-remove') as HTMLButtonElement;
+    const submitButton = content.querySelector('#wj-director-submit') as HTMLButtonElement;
+    let director: DirectorInfo | null = null;
 
-    const show = (director: DirectorInfo | null) => {
+    const show = (state: DirectorState) => {
+        director = state.director;
         current.innerHTML = director
             ? `Current director: <strong>${escapeHtml(director.username)}</strong>`
             : 'No director: nobody controls the cameras.';
         removeButton.disabled = !director;
+        choice.replaceChildren(
+            new Option('Choose a participant', ''),
+            ...state.candidates.map(candidate => new Option(candidateLabel(candidate), candidate.username)),
+        );
+        choice.value = director?.username ?? '';
+        choice.disabled = state.candidates.length === 0;
+        updateSubmit();
     };
+    const updateSubmit = () => {
+        submitButton.disabled = !choice.value || choice.value === director?.username;
+    };
+    const load = () => api.request<DirectorState>('GET', `/sessions/${sessionId}/director`);
     const fail = (e: unknown, fallback: string) => {
         errorEl.textContent = e instanceof ApiError ? e.message : fallback;
         errorEl.classList.add('wj-visible');
     };
-    const change = async (request: Promise<{ director: DirectorInfo | null }>, fallback: string) => {
+    const change = async (request: Promise<unknown>, fallback: string) => {
         errorEl.classList.remove('wj-visible');
         try {
-            show((await request).director);
-            usernameInput.value = '';
+            await request;
+            show(await load());
             onChange?.();
         } catch (e) {
             fail(e, fallback);
         }
     };
 
+    choice.addEventListener('change', updateSubmit);
     content.querySelector('#wj-director-close')?.addEventListener('click', close);
     removeButton.addEventListener('click', () => {
         void change(api.request('DELETE', `/sessions/${sessionId}/director`), 'Failed to remove the director');
     });
-    content.querySelector('#wj-director-submit')?.addEventListener('click', () => {
-        const username = usernameInput.value.trim();
-        if (!username) {
-            usernameInput.focus();
-            return;
-        }
+    submitButton.addEventListener('click', () => {
+        const username = choice.value;
+        if (!username) return;
         void change(api.request('PUT', `/sessions/${sessionId}/director`, { username }), 'Failed to designate the director');
     });
 
     try {
-        show((await api.request<{ director: DirectorInfo | null }>('GET', `/sessions/${sessionId}/director`)).director);
-        usernameInput.focus();
+        show(await load());
+        choice.focus();
     } catch (e) {
         current.textContent = '';
         fail(e, 'Failed to load the director');
     }
 }
 
+/** How a candidate is named in the list: their username and why they are in it */
+function candidateLabel({ username, owner, collaborator, connected }: DirectorCandidate): string {
+    const why = [owner && 'owner', collaborator && 'collaborator', connected && 'in the session'].filter(Boolean);
+    return why.length ? `${username} (${why.join(', ')})` : username;
+}
+
 export interface DirectorInfo {
     id: string;
     username: string;
+}
+
+/** A user the owner can designate as director, and why they can */
+export interface DirectorCandidate extends DirectorInfo {
+    owner: boolean;
+    collaborator: boolean;
+    connected: boolean;
+}
+
+interface DirectorState {
+    director: DirectorInfo | null;
+    candidates: DirectorCandidate[];
 }
 
 function escapeHtml(str: string): string {

@@ -46,6 +46,8 @@ export class DirectionSystem {
         this.scene = scene
         this.network = new DirectionNetwork(doc, role.isDirector)
         this.view = new DirectionView(scene, groundHeight)
+        // The cameras are the director's tools: the musicians and the spectators only see what they film
+        this.view.setCamerasVisible(role.isDirector)
         this.unsubscribe.push(this.network.subscribe(() => this.render()))
         this.screens = new DirectionScreens(scene, this.view, document)
         this.follower = new DirectionFollower(this.network, this.screens)

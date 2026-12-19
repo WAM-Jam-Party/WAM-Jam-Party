@@ -101,6 +101,7 @@ export class DirectionView {
     }
 
     private camerasPickable = false
+    private camerasVisible = false
     private cameras = new Map<number, CameraDefinition>()
     private aidsCamera: number | null = null
     private aids: { key: string, mesh: B.LinesMesh } | null = null
@@ -136,6 +137,15 @@ export class DirectionView {
     setCamerasPickable(pickable: boolean): void {
         this.camerasPickable = pickable
         for (const rig of this.rigs.values()) for (const mesh of rig.root.getChildMeshes().concat(rig.label)) mesh.isPickable = pickable
+    }
+
+    /**
+     * Shows the bodies and labels of the capture cameras, or hides them. Only the director sees them: the
+     * cameras are their tools, which nobody else can move. Hidden, a camera still films the screens.
+     */
+    setCamerasVisible(visible: boolean): void {
+        this.camerasVisible = visible
+        for (const rig of this.rigs.values()) for (const mesh of rig.root.getChildMeshes().concat(rig.label)) mesh.isVisible = visible
     }
 
     /**
@@ -222,6 +232,7 @@ export class DirectionView {
         for (const mesh of [body, lens, label]) {
             mesh.metadata = { category: CAMERA_HELPER, cameraId: id }
             mesh.isPickable = this.camerasPickable
+            mesh.isVisible = this.camerasVisible
         }
 
         const rig: CameraRig = { root, camera, label, labelTexture, labelMaterial, shown: "" }

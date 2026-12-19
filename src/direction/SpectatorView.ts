@@ -2,6 +2,9 @@ import * as B from "@babylonjs/core";
 import { desktopControls } from "../app/platform/desktopControls.ts";
 import { InputManager } from "../xr/inputs/InputManager.ts";
 import { ROUTES, buildHash } from "../router/routes.ts";
+import { SceneManager } from "../app/SceneManager.ts";
+import { XRPlatform } from "../app/platform/XRPlatform.ts";
+import { SpectatorCinema } from "./SpectatorCinema.ts";
 import { projectionOf } from "./projectionBroadcast.ts";
 import type { ProjectedPose, ProjectionAwareness } from "./projectionBroadcast.ts";
 
@@ -27,10 +30,13 @@ body.wj-spectator > *:not(#renderCanvas):not(#wj-spectator) { display: none !imp
 @keyframes wj-spectator-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 #wj-spectator h1 { margin: 0 0 .6rem; font-size: 1.6rem; font-weight: 600; letter-spacing: .02em; }
 #wj-spectator p { margin: 0; color: #9fb2bf; line-height: 1.5; }
-#wj-spectator .wj-spectator-leave { position: absolute; right: 1rem; bottom: 1rem; pointer-events: auto; cursor: pointer;
+#wj-spectator .wj-spectator-actions { position: absolute; right: 1rem; bottom: 1rem; display: flex; gap: .6rem; }
+#wj-spectator .wj-spectator-actions button { pointer-events: auto; cursor: pointer;
   padding: .45rem .9rem; border-radius: 6px; border: 1px solid #3c5563; background: rgba(11, 16, 20, .55); color: #c9d6de; font: inherit; font-size: .85rem; }
-#wj-spectator[data-state="live"] .wj-spectator-leave { opacity: .35; }
-#wj-spectator .wj-spectator-leave:hover, #wj-spectator .wj-spectator-leave:focus-visible { opacity: 1; border-color: #dc9b33; }
+#wj-spectator .wj-spectator-actions button[hidden] { display: none; }
+#wj-spectator .wj-spectator-vr { border-color: #dc9b33; color: #f2d3a1; }
+#wj-spectator[data-state="live"] .wj-spectator-actions button { opacity: .35; }
+#wj-spectator .wj-spectator-actions button:hover, #wj-spectator .wj-spectator-actions button:focus-visible { opacity: 1; border-color: #dc9b33; }
 `
 
 /**
@@ -39,6 +45,9 @@ body.wj-spectator > *:not(#renderCanvas):not(#wj-spectator) { display: none !imp
  * Until the director projects, a waiting screen. Once they do, the whole page shows the session through the
  * general camera of the director, framed as the director frames it (orbit, height, zoom, or the projected
  * camera), and it goes back to waiting when the projection stops or the director leaves.
+ *
+ * Where the browser has a headset, « Entrer en VR » puts the spectator in a cinema (SpectatorCinema): a dark room
+ * and a big screen showing the same projection, or the same waiting card.
  *
  * The spectator only watches: WAM's player, hands and menus are held while this view stands.
  */
@@ -52,6 +61,10 @@ export class SpectatorView {
     /** The framing the view heads to; null while nothing is projected. */
     private target: ProjectedPose | null = null
     private previous: B.Camera | null = null
+    /** The cinema of the headset, while the spectator wears one. */
+    private cinema: SpectatorCinema | null = null
+    private viewer: B.Camera | null = null
+    private readonly stopXR: () => void
 
     constructor(scene: B.Scene, stage: B.TransformNode, awareness: ProjectionAwareness, document: Document, private readonly listen?: (camera: B.Camera) => void) {
         this.scene = scene
@@ -78,8 +91,11 @@ export class SpectatorView {
                 <h1>En attente de la projection</h1>
                 <p>Vous êtes spectateur. Le spectacle apparaîtra ici dès que le réalisateur lancera la projection.</p>
             </div>
-            <button class="wj-spectator-leave" type="button">Quitter la session</button>`
-        element.querySelector("button")!.addEventListener("click", () => { document.defaultView!.location.hash = buildHash(ROUTES.SESSIONS) })
+            <div class="wj-spectator-actions">
+                <button class="wj-spectator-vr" type="button" hidden>Entrer en VR</button>
+                <button class="wj-spectator-leave" type="button">Quitter la session</button>
+            </div>`
+        element.querySelector(".wj-spectator-leave")!.addEventListener("click", () => { document.defaultView!.location.hash = buildHash(ROUTES.SESSIONS) })
         document.body.append(element)
         document.body.classList.add("wj-spectator")
 
@@ -89,6 +105,7 @@ export class SpectatorView {
         inputs.movement.disableFor(HOLDER)
 
         this.glide = scene.onBeforeRenderObservable.add(() => this.step())
+        this.stopXR = this.offerHeadset(element.querySelector<HTMLButtonElement>(".wj-spectator-vr")!)
         awareness.on("change", this.onChange)
         this.follow()
     }
@@ -98,32 +115,79 @@ export class SpectatorView {
         return this.target !== null
     }
 
+    /** Whether the spectator watches in the cinema of a headset, and whether its screen shows the projection. */
+    get cinemaState(): { open: boolean, live: boolean } {
+        return { open: this.cinema !== null, live: this.cinema?.live ?? false }
+    }
+
+    /**
+     * Watches in the cinema, through `viewer`: the headset's camera, once in the headset. Exposed for checks, where
+     * a plain camera stands for the headset.
+     */
+    openCinema(viewer: B.Camera): void {
+        if (this.cinema) return
+        this.viewer = viewer
+        let utility: B.UtilityLayerRenderer | null = null
+        try { utility = SceneManager.getInstance().getUtilityLayer() } catch { /* no utility layer */ }
+        this.cinema = new SpectatorCinema(this.scene, viewer, this.camera, utility)
+        this.refresh()
+    }
+
+    /** Back from the headset to the page. */
+    closeCinema(): void {
+        if (!this.cinema) return
+        this.cinema.dispose()
+        this.cinema = null
+        this.viewer = null
+        this.refresh()
+    }
+
+    /** The VR button, where the browser has a headset, and the cinema while the spectator wears it. */
+    private offerHeadset(button: HTMLButtonElement): () => void {
+        const xr = XRPlatform.getInstance()?.xrHelper
+        if (!xr?.baseExperience) return () => {}
+        const experience = xr.baseExperience
+        button.hidden = false
+        button.addEventListener("click", () => {
+            void experience.enterXRAsync("immersive-vr", "local-floor").catch(error => console.warn("[Spectator] Could not enter VR:", error))
+        })
+        const observer = experience.onStateChangedObservable.add(state => {
+            if (state === B.WebXRState.IN_XR) this.openCinema(experience.camera)
+            else if (state === B.WebXRState.NOT_IN_XR) this.closeCinema()
+        })
+        return () => experience.onStateChangedObservable.remove(observer)
+    }
+
     private follow(): void {
         const pose = projectionOf(this.awareness)
         const wasLive = this.target !== null
         this.target = pose
-        if (pose && !wasLive) this.goLive(pose)
-        else if (!pose && wasLive) this.wait()
-        else if (pose && this.isCut(pose)) this.place(pose)
+        if (pose && (!wasLive || this.isCut(pose))) this.place(pose)
+        if (!!pose !== wasLive) this.refresh()
     }
 
-    private goLive(pose: ProjectedPose): void {
-        this.place(pose)
-        if (this.scene.activeCamera !== this.camera) {
+    /**
+     * Shows what there is to see: in the headset, the projection or the waiting card on the cinema's screen; on the
+     * page, the session through the projection, or the waiting screen. The spectator hears from the projection.
+     */
+    private refresh(): void {
+        const live = this.target !== null
+        this.element.dataset.state = live ? "live" : "waiting"
+        if (this.cinema) {
+            this.cinema.show(live)
+            this.listen?.(live ? this.camera : this.viewer!)
+            return
+        }
+        if (live && this.scene.activeCamera !== this.camera) {
             this.previous = this.scene.activeCamera
             this.scene.activeCamera = this.camera
+            this.listen?.(this.camera)
+        } else if (!live && this.scene.activeCamera === this.camera) {
+            // Back from a headset, the scene may have handed the projection's camera back as the page's own
+            if (this.previous) this.scene.activeCamera = this.previous
+            if (this.scene.activeCamera) this.listen?.(this.scene.activeCamera)
+            this.previous = null
         }
-        this.listen?.(this.camera)
-        this.element.dataset.state = "live"
-    }
-
-    private wait(): void {
-        if (this.scene.activeCamera === this.camera && this.previous) {
-            this.scene.activeCamera = this.previous
-            this.listen?.(this.previous)
-        }
-        this.previous = null
-        this.element.dataset.state = "waiting"
     }
 
     private place(pose: ProjectedPose): void {
@@ -159,7 +223,10 @@ export class SpectatorView {
     dispose(): void {
         this.awareness.off("change", this.onChange)
         this.scene.onBeforeRenderObservable.remove(this.glide)
-        if (this.target) this.wait()
+        this.stopXR()
+        this.closeCinema()
+        this.target = null
+        this.refresh()
         this.element.remove()
         this.element.ownerDocument.body.classList.remove("wj-spectator")
         desktopControls.release(HOLDER)

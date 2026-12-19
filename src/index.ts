@@ -184,6 +184,11 @@ let onload = async() => {
                         )
                         appStarted = true;
 
+                        // The server keeps a single director per session: the régie follows its seat
+                        const connector = activeConnector;
+                        connector.onDirectorChange = (isDirector) => newApp.setDirector(isDirector);
+                        newApp.setDirector(connector.isDirector);
+
                         // Show the leave button and prepare for sync
                         // First, lower the loading overlay z-index so the sessionHud can be interacted with
                         const overlay = document.getElementById('wj-loading-overlay');

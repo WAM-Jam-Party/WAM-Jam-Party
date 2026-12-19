@@ -62,6 +62,25 @@ export class App {
     /** What this participant may do in the session, set by {@link start} */
     public role: SessionRole = DEFAULT_ROLE
 
+    /** The shared document of the session, set by {@link start} */
+    private doc?: Doc
+
+    /**
+     * Gives this participant the régie or takes it back, while the session goes on: the server holds a
+     * single director's seat per session (see server-config/directorSeat.js), so the owner designating
+     * someone else, or another tab of the same user giving the seat up, moves it here or away from here.
+     */
+    public setDirector(isDirector: boolean): void {
+        if (!this.doc || isDirector === this.role.isDirector || !DirectionSystem.hasInstance()) return
+        this.role = { ...this.role, isDirector }
+        for (const [field, value] of Object.entries(roleAwareness(this.role))) {
+            NetworkRoomSystem.getInstance().getAwareness().setLocalStateField(field, value)
+        }
+        DirectionSystem.initialize(SceneManager.getInstance().getScene(), this.doc, this.role, GROUND_HEIGHT)
+        if (HandMenuSystem._instance) HandMenuSystem.getInstance().setRoleLabel(roleLabel(this.role))
+        console.info(isDirector ? "[App] You now direct the cameras of this session" : "[App] You no longer direct the cameras of this session")
+    }
+
     public static get(): App {
         if (!App.instance) throw new Error("NewApp not initialized. Create an instance first.")
         return App.instance;
@@ -77,6 +96,7 @@ export class App {
     ): Promise<void> {
         App.instance = this
         this.role = options.role ?? DEFAULT_ROLE
+        this.doc = doc
         const startedAt = performance.now()
         const totalSteps = 13
         let currentStep = 0

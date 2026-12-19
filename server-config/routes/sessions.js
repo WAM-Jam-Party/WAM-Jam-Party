@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { getDb } = require('../database');
 const { requireAuth, optionalAuth } = require('../auth');
 const { accessModeOf, participantRole } = require('../roles');
+const { directorSeat } = require('../directorSeat');
 
 const router = express.Router();
 
@@ -305,6 +306,7 @@ router.post('/:id/join', optionalAuth, (req, res) => {
         const participantId = uuidv4();
         const userId = req.user?.userId || null;
         let participantNumber = 0;
+        let directs = false;
 
         try {
             // Start transaction
@@ -335,6 +337,9 @@ router.post('/:id/join', optionalAuth, (req, res) => {
                     VALUES (?, ?, ?)
                 `).run(participantId, req.params.id, userId);
 
+                // The designated director directs only if nobody else of the session already does
+                directs = directorSeat(db, req.params.id, participantId, isDirector);
+
                 // Count participants after insert (atomically within same transaction)
                 participantNumber = db.prepare('SELECT COUNT(*) as count FROM session_participants WHERE session_id = ?').get(req.params.id).count;
 
@@ -358,7 +363,7 @@ router.post('/:id/join', optionalAuth, (req, res) => {
             sessionMode: accessMode,
             canEdit,
             role,
-            isDirector,
+            isDirector: directs,
             isTemporary: !!session.is_temporary,
         };
 
@@ -395,7 +400,14 @@ router.post('/:id/heartbeat', (req, res) => {
         }
 
         const count = db.prepare('SELECT COUNT(*) as count FROM session_participants WHERE session_id = ?').get(req.params.id).count;
-        res.json({ participantCount: count });
+
+        // Whether this participant directs now: the owner may have designated someone else since
+        const who = db.prepare(`
+            SELECT p.user_id, s.director_user_id FROM session_participants p JOIN sessions s ON s.id = p.session_id
+            WHERE p.participant_id = ?
+        `).get(participantId);
+        const designated = !!who?.user_id && who.user_id === who.director_user_id;
+        res.json({ participantCount: count, isDirector: directorSeat(db, req.params.id, participantId, designated) });
     } catch (error) {
         console.error('[Sessions] Heartbeat error:', error);
         res.status(500).json({ error: 'Internal server error' });

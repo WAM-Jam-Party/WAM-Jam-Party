@@ -53,8 +53,9 @@ export class SessionAPIClient {
         return this.api.request('GET', `/sessions/${sessionId}/leader-status`);
     }
 
-    async heartbeat(sessionId: string, participantId: string): Promise<{ participantCount: number }> {
-        return this.api.request<{ participantCount: number }>('POST', `/sessions/${sessionId}/heartbeat`, { participantId });
+    /** Keeps the participant alive. The server also says whether they hold the director's seat (see server-config/directorSeat.js). */
+    async heartbeat(sessionId: string, participantId: string): Promise<{ participantCount: number, isDirector?: boolean }> {
+        return this.api.request<{ participantCount: number, isDirector?: boolean }>('POST', `/sessions/${sessionId}/heartbeat`, { participantId });
     }
 
     async saveCRDT(sessionId: string, participantId: string, crdtData: string): Promise<void> {

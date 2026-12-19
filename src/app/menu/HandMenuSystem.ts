@@ -51,7 +51,7 @@ export class HandMenuSystem {
         readonly shopMenu: ShopMenuSystem,
         readonly canEdit = true,
         /** The role of this participant, shown at the top of the menu */
-        readonly roleLabel = "",
+        private roleLabel = "",
     ){
         // Pointer and selector
         this.pointer = inputs.left.pointer
@@ -103,6 +103,12 @@ export class HandMenuSystem {
         return hours > 0
             ? `⏱ ${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
             : `⏱ ${minutes}:${seconds}`
+    }
+
+    /** Shows another role at the top of the menu, when the director's seat comes here or goes away */
+    setRoleLabel(label: string){
+        this.roleLabel = label
+        this.updateMenu()
     }
 
     updateMenu(){

@@ -30,6 +30,13 @@ export class SessionConnector {
     private lastSavedSnapshot: string | null = null;
     /** Session temporaire (éphémère) → aucune sauvegarde, état jamais persisté. */
     private isTemporary = false;
+    /** Whether this participant holds the director's seat, as the server last said */
+    private directs = false;
+    /**
+     * Called when the server gives this participant the director's seat or takes it back: the owner
+     * designated someone else, or another tab of the same user gave the seat up.
+     */
+    onDirectorChange: ((isDirector: boolean) => void) | null = null;
     private readonly handleDocUpdate = () => {
         this.hasPendingSave = true;
     };
@@ -59,6 +66,7 @@ export class SessionConnector {
         this.sessionLocked = joinInfo.sessionLocked || false;
         this.canEdit = joinInfo.canEdit !== false;
         this.isTemporary = !!joinInfo.isTemporary;
+        this.directs = joinInfo.isDirector === true;
         if (this.isTemporary) console.log('[SessionConnector] TEMPORARY session — no saving, state not persisted.');
 
         // Start heartbeat immediately so the server doesn't evict us while
@@ -163,6 +171,7 @@ export class SessionConnector {
                 // Update our participant ID with the new one
                 this.participantId = newJoinInfo.participantId;
                 this.isConnected = true;
+                this.setDirects(newJoinInfo.isDirector === true);
 
                 // Restart heartbeat with the new participant ID so the server
                 // doesn't evict us while we load or wait again.
@@ -267,13 +276,25 @@ export class SessionConnector {
         });
     }
 
+    /** Whether this participant holds the director's seat */
+    get isDirector(): boolean {
+        return this.directs;
+    }
+
+    private setDirects(directs: boolean): void {
+        if (directs === this.directs) return;
+        this.directs = directs;
+        this.onDirectorChange?.(directs);
+    }
+
     private startHeartbeat(): void {
         if (this.heartbeatInterval) return; // Already running
         // Send first heartbeat immediately, then every 15 seconds
         const sendHeartbeat = async () => {
             if (!this.isConnected || !this.participantId) return;
             try {
-                await this.api.heartbeat(this.sessionId, this.participantId);
+                const { isDirector } = await this.api.heartbeat(this.sessionId, this.participantId);
+                if (typeof isDirector === 'boolean') this.setDirects(isDirector);
             } catch (e) {
                 console.error('[SessionConnector] Heartbeat failed:', e);
             }

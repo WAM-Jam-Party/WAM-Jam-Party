@@ -143,6 +143,19 @@ function initDatabase() {
         }
     }
 
+    // Which connected participant holds the director's seat, so a session never has two directors (see directorSeat.js)
+    try {
+        const participantsInfo = db.prepare('PRAGMA table_info(session_participants)').all();
+        if (!participantsInfo.some(col => col.name === 'is_director')) {
+            db.prepare('ALTER TABLE session_participants ADD COLUMN is_director INTEGER DEFAULT 0').run();
+            console.log('[Database] Added is_director column to session_participants table');
+        }
+    } catch (e) {
+        if (!e.message.includes('duplicate column name')) {
+            console.warn('[Database] Director seat migration error (non-critical):', e.message);
+        }
+    }
+
     // Create indexes for performance
     db.exec(`
         CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);

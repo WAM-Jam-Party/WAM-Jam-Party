@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test roles.test.js"
+    "test": "node --test roles.test.js directorSeat.test.js"
   },
   "keywords": [],
   "author": "",

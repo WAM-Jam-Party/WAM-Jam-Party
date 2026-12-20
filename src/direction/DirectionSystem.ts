@@ -14,6 +14,7 @@ import { RegieView } from "./director/RegieView.ts";
 import { regieMarkup } from "./director/regieMarkup.ts";
 import regieStyle from "./director/regie.scoped.css?inline";
 import { projectionActive } from "./regie/src/application/presentation/projectionMenuModel.ts";
+import { attachDraggablePanel } from "./regie/src/infrastructure/browser/attachDraggablePanel.ts";
 import { broadcastProjection } from "./projectionBroadcast.ts";
 import type { ProjectionAwareness } from "./projectionBroadcast.ts";
 import { SpectatorView } from "./SpectatorView.ts";
@@ -215,9 +216,31 @@ export class DirectionSystem {
         element.id = "wj-regie"
         element.innerHTML = regieMarkup
         // WAM's pointers listen on the document: the régie's clicks and wheel turns stay the régie's
-        for (const type of ["mousedown", "mouseup", "click", "pointerdown", "pointerup", "wheel", "contextmenu", "dblclick"]) element.addEventListener(type, event => event.stopPropagation())
+        for (const type of ["mousedown", "mouseup", "click", "pointerdown", "wheel", "contextmenu", "dblclick"]) element.addEventListener(type, event => event.stopPropagation())
+        // The end of a drag still reaches the window, where the régie's movable panels wait for it
+        // (attachDraggablePanel), without going through the document, where WAM's pointers listen
+        const window = document.defaultView!
+        for (const type of ["pointerup", "pointercancel"]) element.addEventListener(type, event => {
+            event.stopPropagation()
+            window.dispatchEvent(new PointerEvent(type, event as PointerEvent))
+        })
         element.addEventListener("pointerdown", () => this.directorConsole(), { capture: true })
         element.addEventListener("click", () => this.directorConsole(), { capture: true })
         document.body.append(element)
+        // What opens on the right (effect gallery, camera preview, framing circle) opens beside the RÉGIE group
+        const header = element.querySelector<HTMLElement>("header")
+        if (header) {
+            const measure = new ResizeObserver(() => element.style.setProperty("--wj-regie-header", `${header.offsetWidth}px`))
+            measure.observe(header)
+            this.unsubscribe.push(() => measure.disconnect())
+        }
+        // The RÉGIE group, the state panel (selection, projection, profile, help button) and the help are moved by
+        // hand, as in the VirtualCam director; each keeps its place in this browser, a double click puts it back
+        const storage = () => window.localStorage
+        const movable: Array<[string, string]> = [["#wj-regie > header", "wj-regie-header"], ["#state-panel", "virtual-concert-state-panel"], ["#help-text", "wj-regie-help"]]
+        for (const [selector, key] of movable) {
+            const panel = element.querySelector<HTMLElement>(selector)
+            if (panel) this.unsubscribe.push(attachDraggablePanel(panel, storage, key))
+        }
     }
 }

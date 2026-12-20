@@ -278,8 +278,18 @@ export function installDirectorStyle(document: Document): void {
 /* The VirtualCam director's interface (regie.scoped.css) over WAM's view: only its own boxes take the pointer */
 #wj-regie { position: fixed !important; inset: 0; z-index: 1100; pointer-events: none; background: none !important; font-size: 13px; }
 #wj-regie > * { pointer-events: auto; }
-#wj-regie > header { top: 56px; left: 12px; padding: 10px 12px; }
-#wj-regie .header-actions { margin-top: 0; }
+/* Top right: WAM's key guide (PCPlatform) opens top left, under its "?" button */
+body #wj-regie > header { top: 56px; left: auto; right: 12px; padding: 10px 12px; }
+body #wj-regie .header-actions { margin-top: 0; }
+/* The RÉGIE group and the help move like the state panel (attachDraggablePanel), double click puts them back */
+body #wj-regie > header.is-draggable, body #wj-regie .help-text.is-draggable { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+body #wj-regie > header.is-placed, body #wj-regie .help-text.is-placed { right: auto; bottom: auto; }
+body #wj-regie > header.is-dragging, body #wj-regie .help-text.is-dragging { cursor: grabbing; border-color: #f2b64c; }
+body #wj-regie .transition-gallery { inset: 56px calc(24px + var(--wj-regie-header, 300px)) auto auto; }
+body #wj-regie .camera-preview:not(.is-placed) { top: 56px; right: calc(24px + var(--wj-regie-header, 300px)); }
+body #wj-regie .projection-framing:not(.is-placed) { top: auto; bottom: 24px; right: 24px; }
+/* The help opens in the middle, clear of WAM's key guide (left) and of the RÉGIE group (right) */
+body #wj-regie .help-text { top: 56px; left: max(12px, calc(50% - 210px)); max-height: calc(100vh - 200px); overflow-y: auto; }
 .wj-director-thumb { position: absolute; top: 15%; width: 6px; height: 70%; margin-left: -3px; border-radius: 3px; }
 `
     document.head.append(style)

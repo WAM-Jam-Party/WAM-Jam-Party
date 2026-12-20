@@ -2,13 +2,15 @@
  * The interface of the VirtualCam director around its panel: the markup of its page (index.html, commit in
  * regie/VERSION.txt), kept as it is so that its own scripts find what they look for. Left out: the page itself,
  * its title and the decor workshop. Changed for WAM: the RÉGIE group also adds and removes a camera (the director
- * does it with a right click in the scene, which WAM keeps for its own use), and the help says so.
+ * does it with a right click in the scene, which WAM keeps for its own use), chooses the decor of the stage (the
+ * workshop's own decors, or one exported from it), and the help says so.
  */
 export const regieMarkup = `
       <header>
         <div class="header-actions">
           <div class="header-group regie-group" role="group" aria-labelledby="regie-group-title">
             <span id="regie-group-title" class="group-title">RÉGIE</span>
+            <button id="decor-open" class="gallery-open" type="button" aria-controls="decor-gallery" aria-expanded="false" title="Choisir le décor de la scène, pour toute la session"><span>Décor</span><span class="gallery-open-current" data-decor="current">Aucun</span></button>
             <button id="transition-gallery-open" class="gallery-open" type="button" aria-controls="transition-gallery" aria-expanded="false" hidden><span class="gallery-open-icon" aria-hidden="true"></span><span>Effets de transition</span><span class="gallery-open-current" data-gallery="current">Aucun</span></button>
             <button id="director-panel-open" class="panel-open" type="button" aria-controls="renderCanvas" aria-expanded="false"><span class="panel-open-icon" aria-hidden="true"></span><span>Pupitre de régie</span></button>
             <button id="camera-preview-open" class="panel-open preview-open" type="button" aria-controls="camera-preview" aria-expanded="false"><span class="preview-open-icon" aria-hidden="true"></span><span>Aperçu caméra</span></button>
@@ -70,6 +72,22 @@ export const regieMarkup = `
         <video controls playsinline></video>
         <label class="player-open">Ouvrir un fichier…<input type="file" accept="video/*" data-player="file"></label>
       </dialog>
+      <dialog id="decor-gallery" class="transition-gallery decor-gallery" aria-labelledby="decor-gallery-title">
+        <div class="gallery-head">
+          <div>
+            <h2 id="decor-gallery-title">Décor de la scène</h2>
+            <p class="gallery-status" data-decor="status"></p>
+          </div>
+          <button type="button" class="gallery-close" data-decor="close" aria-label="Fermer les décors">×</button>
+        </div>
+        <p class="muted">Une scène remplace le décor ; un ensemble ou un public s’y ajoute. Toute la session le voit. Les écrans vidéo du décor montrent les écrans 1 à 3.</p>
+        <div class="wj-decor-grid" data-decor="grid"></div>
+        <div class="wj-decor-actions">
+          <label class="player-open">Importer un fichier…<input type="file" accept=".json,application/json" data-decor="file"></label>
+          <button type="button" class="gallery-command" data-decor="remove">Retirer le décor</button>
+        </div>
+        <p class="gallery-message" data-decor="message" aria-live="polite"></p>
+      </dialog>
       <dialog id="transition-gallery" class="transition-gallery" aria-labelledby="transition-gallery-title">
         <div class="gallery-head">
           <div>
@@ -127,6 +145,8 @@ export const regieMarkup = `
         <p>PROJETER ouvre une fenêtre publique propre sur la SORTIE choisie, sans régie ni aides ; ARRÊTER LA PROJECTION la ferme. SORTIE lance d’abord la détection des écrans (le navigateur peut demander une autorisation), puis passe d’un écran externe à la FENÊTRE LOCALE, que l’on déplace soi-même sur l’écran voulu. Dans la fenêtre publique, « Afficher en plein écran » peut être nécessaire. Les commandes restent sur cet ordinateur. <span id="projection-connection-help"></span></p>
         <p>CLIC DROIT sur une caméra (sauf C1) : la projeter.</p>
         <p>● ENREGISTRER (en haut, pendant la projection, déplaçable) : filme ce que voient les spectateurs ; un second clic sauvegarde la vidéo sur l’ordinateur. REJOUER la revoit.</p>
+        <p>DÉCOR (sous le titre) : choisir le décor de la scène parmi ceux de l’atelier, ou IMPORTER UN FICHIER exporté par l’atelier (scène, décor, ensemble, public ou projet complet). Une scène remplace le décor, le reste s’y ajoute ; RETIRER LE DÉCOR rend la scène de WAM. Toute la session voit le décor. Ses écrans vidéo montrent les écrans 1 à 3, à la place des écrans géants.</p>
+        <p>Une session commence sans caméra : AJOUTER UNE CAMÉRA pose la première là où vous regardez et ouvre le pupitre. Supprimer la dernière caméra laisse ses écrans au noir ; impossible pendant une projection.</p>
         <p>CLIC DROIT dans la scène : ajouter une caméra ; sur une caméra : la supprimer. AJOUTER UNE CAMÉRA (sous le titre) la pose devant soi ; SUPPRIMER LA CAMÉRA supprime la caméra choisie au pupitre.</p>
         <p>APPAREIL RÉSEAU (choisi par SORTIE) projette vers un téléphone ou un autre ordinateur du même réseau Wi-Fi ou Ethernet. Démarrer d’abord le service local avec <code>npm run receiver</code>. PROJETER affiche un QR code, l’adresse à saisir et un code valable 120 s ; sur l’appareil, saisir le code puis attendre l’autorisation. AUTORISER (ou REFUSER) l’appareil depuis le panneau latéral ; aucune image n’est envoyée avant. NOUVEAU CODE permet de remplacer l’appareil : l’ancien perd l’accès dès l’autorisation du nouveau. Sur l’appareil, « Afficher », « Plein écran » et « Reconnecter » restent locaux. Pas de son ; le Bluetooth seul ne transporte pas la vidéo.</p>
         <p>PROFIL (720p ou 360p) choisit l’image de projection : standard 1280 × 720 ou réduit 640 × 360 (30 images/s au plus), sans changer la « Qualité vidéo » des écrans du concert. Pendant le changement, la sortie indique « Projection interrompue », et l’ancien profil est conservé en cas d’échec. La projection est muette et reste sur le réseau local, sans service Internet. Garder l’onglet de régie visible : un onglet masqué ou réduit suspend le rendu ; la sortie affiche alors « Projection interrompue » et reprend au retour, sans rattrapage ni nouvel appairage. Une perte du contexte graphique produit la même interruption jusqu’à sa restauration ; sans nouvelle image valide en 10 s, la projection s’arrête avec une explication.</p>

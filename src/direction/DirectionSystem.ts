@@ -7,7 +7,7 @@ import { DirectionView } from "./DirectionView.ts";
 import { DirectionScreens } from "./DirectionScreens.ts";
 import { DirectionFollower } from "./DirectionFollower.ts";
 import { createCameraGizmos } from "./director/CameraGizmos.ts";
-import { DirectorConsole } from "./director/DirectorConsole.ts";
+import { DirectorConsole, positionAhead } from "./director/DirectorConsole.ts";
 import { PanelOverlay, installDirectorStyle } from "./director/PanelOverlay.ts";
 import { DirectorDesk } from "./director/DirectorDesk.ts";
 import { RegieView } from "./director/RegieView.ts";
@@ -18,6 +18,8 @@ import { attachDraggablePanel } from "./regie/src/infrastructure/browser/attachD
 import { broadcastProjection } from "./projectionBroadcast.ts";
 import type { ProjectionAwareness } from "./projectionBroadcast.ts";
 import { SpectatorView } from "./SpectatorView.ts";
+import { DirectionDecor } from "./decor/DirectionDecor.ts";
+import { attachDecorGallery } from "./decor/attachDecorGallery.ts";
 
 /** Name under which the director's gestures hold WAM's pointers and movements. */
 const GESTURE = "director-gesture"
@@ -35,11 +37,13 @@ export interface DirectionAudience {
  * director alone.
  *
  * The screens are the giant screens of the concert, part of its set as in the VirtualCam director: they stand in
- * everyone's world and show what the director puts on air (DIFFUSER). The rest is the director's own tools.
+ * everyone's world and show what the director puts on air (DIFFUSER). So does the decor the director chooses for
+ * the stage (DirectionDecor), whose video screens take the place of the giant screens. The rest is the director's
+ * own tools.
  *
  * Each role sees its own part of it:
  * - the director: WAM's interface, the screens, and on top of them the cameras and the interface of the
- *   VirtualCam director over the view (#wj-regie): its RÉGIE group, top left, its panel, its effect gallery,
+ *   VirtualCam director over the view (#wj-regie): its RÉGIE group, top right, its panel, its effect gallery,
  *   camera preview, recorded movements, projection and help. The console runs the director's own commands
  *   (DirectorConsole, DirectorDesk);
  * - the musicians: WAM's interface and the screens, nothing of the director's tools;
@@ -53,6 +57,8 @@ export class DirectionSystem {
     readonly view: DirectionView
     /** The screens of this computer, driven by the director's routing and passage engine. */
     readonly screens: DirectionScreens
+    /** The decor of the stage, the same in everyone's world. */
+    readonly decor: DirectionDecor
     /** What a spectator sees; null for everyone else. */
     readonly spectator: SpectatorView | null = null
     private readonly awareness: ProjectionAwareness
@@ -62,6 +68,8 @@ export class DirectionSystem {
     private follower: DirectionFollower | null
     private readonly scene: B.Scene
     private readonly unsubscribe: Array<() => void> = []
+    /** What lives as long as the console. */
+    private readonly consoleUnsubscribe: Array<() => void> = []
     private console: DirectorConsole | null = null
     private overlay: PanelOverlay | null = null
     private gizmos: ReturnType<typeof createCameraGizmos> | null = null
@@ -77,6 +85,7 @@ export class DirectionSystem {
         this.view = new DirectionView(scene, groundHeight)
         // The cameras are the director's tools: the others only see what they film, on the screens
         this.view.setCamerasVisible(role.isDirector)
+        this.decor = new DirectionDecor(scene, this.view)
         this.unsubscribe.push(this.network.subscribe(() => this.render()))
         this.screens = new DirectionScreens(scene, this.view, document)
         this.follower = new DirectionFollower(this.network, this.screens)
@@ -99,13 +108,16 @@ export class DirectionSystem {
         return !!this._instance
     }
 
-    /** The director's console, built at its first use; null for everyone else. */
+    /**
+     * The director's console, built at its first use once the session has a camera: its commands all work on one.
+     * Null for everyone else, and for the director while there is no camera.
+     */
     directorConsole(): DirectorConsole | null {
-        if (this.console || !this.network.canDirect) return this.console
+        if (this.console || !this.network.canDirect || !this.network.snapshot().cameras.length) return this.console
         const overlay = this.overlay = new PanelOverlay(document)
         document.body.append(overlay.element)
         const panelView = { render: (model: Parameters<PanelOverlay["render"]>[0]) => { overlay.render(model); this.desk?.render(model) } }
-        const regieView = this.regieView = new RegieView(this.scene, this.view.stage)
+        const regieView = this.ensureRegieView()
         const director = this.console = new DirectorConsole(this.network, this.view, {
             scene: this.scene,
             observer: () => this.scene.activeCamera,
@@ -119,6 +131,8 @@ export class DirectionSystem {
             handedOver: this.handOver(),
             window,
             receiverService: import.meta.env.VITE_RECEIVER_SERVICE as string | undefined,
+            // Out of the gesture that removed it: the console answers that gesture first
+            lastCameraRemoved: id => queueMicrotask(() => this.releaseConsole(id)),
         }, panelView)
         overlay.connect({
             activate: id => director.panel.activate(id),
@@ -129,14 +143,99 @@ export class DirectionSystem {
         this.stopBroadcast = broadcastProjection(this.scene, director.generalView.camera, () => projectionActive(director.projection.snapshot().session), this.awareness)
         this.gizmos = createCameraGizmos(this.scene, this.view, director.registry, director.editor)
         // The director's own cameras are shown at once, ahead of the session while one is dragged
-        this.unsubscribe.push(director.registry.subscribe(() => this.render()))
+        this.consoleUnsubscribe.push(director.registry.subscribe(() => this.render()))
         this.attachCameraPicking(director)
         const gizmos = this.gizmos
         this.desk = new DirectorDesk(document, director, {
             scene: this.scene, view: this.view, regieView, container: this.interface!,
             isOverHandle: (x, y) => gizmos.isOver(x, y), togglePanel: () => this.toggleConsole(),
         })
+        this.interface?.classList.remove("wj-regie-empty")
         return director
+    }
+
+    /** The director's view of the stage, which outlives the console: it is how the first camera is placed. */
+    private ensureRegieView(): RegieView {
+        return this.regieView ??= new RegieView(this.scene, this.view.stage)
+    }
+
+    /**
+     * The director has removed the last camera: the console gives way, the screens follow the session again, and
+     * the RÉGIE group waits for a new camera.
+     */
+    private releaseConsole(id: number): void {
+        const director = this.console
+        if (!director) return
+        this.consoleUnsubscribe.splice(0).forEach(remove => remove())
+        this.stopBroadcast?.()
+        this.stopBroadcast = null
+        this.gizmos?.dispose()
+        this.desk?.dispose()
+        director.dispose(false)
+        this.overlay?.dispose()
+        this.gizmos = null
+        this.desk = null
+        this.overlay = null
+        this.console = null
+        try { this.network.removeCamera(id) } catch { /* Already gone from the session. */ }
+        this.follower ??= new DirectionFollower(this.network, this.screens)
+        this.showWithoutCameras("Dernière caméra supprimée. « Ajouter une caméra » en pose une nouvelle.")
+    }
+
+    /**
+     * The RÉGIE group while the session has no camera: « Ajouter une caméra » places the first one where the
+     * director looks and opens the console; « Vue régie » and the help work as usual; the rest waits for a camera.
+     */
+    private showWithoutCameras(message: string): void {
+        const element = this.interface
+        if (!element) return
+        element.classList.add("wj-regie-empty")
+        const text = (id: string, value: string) => { const node = element.querySelector(`#${id}`); if (node) node.textContent = value }
+        text("selected-camera", "Aucune caméra")
+        text("panel-message", message)
+        element.querySelector("#director-panel-open")?.setAttribute("aria-expanded", "false")
+        this.followRegieView(this.regieView?.active ?? false)
+    }
+
+    /** Label of « Vue régie » while the console, which keeps it otherwise, is not there. */
+    private followRegieView(active: boolean): void {
+        const button = this.interface?.querySelector("#regie-view")
+        button?.setAttribute("aria-pressed", String(active))
+        const label = button?.querySelector("span:last-child")
+        if (label) label.textContent = active ? "Quitter la vue régie" : "Vue régie"
+    }
+
+    /** What the buttons of the RÉGIE group do while there is no camera, and so no console to do it. */
+    private attachWithoutCameras(element: HTMLElement): void {
+        const NO_CAMERA = "Aucune caméra pour l’instant : « Ajouter une caméra » en pose une là où vous regardez."
+        const say = (message: string) => { const node = element.querySelector("#panel-message"); if (node) node.textContent = message }
+        const actions: Record<string, () => void> = {
+            "camera-add": () => {
+                const observer = this.scene.activeCamera
+                if (!observer) return
+                try { this.network.addCamera(positionAhead(this.scene, this.view, observer)) }
+                catch (error) { say(error instanceof Error ? error.message : "Ajout de caméra impossible."); return }
+                const director = this.directorConsole()
+                const id = director?.registry.snapshot().selectedId
+                if (director && id !== undefined) director.panel.announce(`C${id} ajoutée : la cadrer avec DÉPLACER, ORIENTER, FOV ou VISER LA SCÈNE.`, false)
+            },
+            "regie-view": () => {
+                const view = this.ensureRegieView()
+                if (view.active) view.leave(); else view.enter()
+                this.followRegieView(view.active)
+            },
+            "home-view": () => { this.ensureRegieView().home(); this.followRegieView(true) },
+            "show-help": () => { const help = element.querySelector<HTMLElement>("#help-text"); if (help) help.hidden = !help.hidden },
+            "director-panel-open": () => say(NO_CAMERA),
+            "camera-preview-open": () => say(NO_CAMERA),
+            "camera-remove": () => say("Aucune caméra à supprimer."),
+        }
+        for (const [id, action] of Object.entries(actions)) {
+            const button = element.querySelector(`#${id}`)
+            const listener = () => { if (!this.console) action() }
+            button?.addEventListener("click", listener)
+            this.unsubscribe.push(() => button?.removeEventListener("click", listener))
+        }
     }
 
     /** Stops following the session: from now on the director's console drives the screens. */
@@ -166,6 +265,7 @@ export class DirectionSystem {
 
     dispose(): void {
         this.unsubscribe.forEach(remove => remove())
+        this.consoleUnsubscribe.forEach(remove => remove())
         this.follower?.dispose()
         this.stopBroadcast?.()
         this.spectator?.dispose()
@@ -173,6 +273,7 @@ export class DirectionSystem {
         this.desk?.dispose()
         this.console?.dispose()
         this.regieView?.dispose()
+        this.decor.dispose()
         this.screens.dispose()
         this.overlay?.dispose()
         this.interface?.remove()
@@ -183,6 +284,8 @@ export class DirectionSystem {
     private render(): void {
         const snapshot = this.network.snapshot()
         this.view.show(this.console ? { ...snapshot, cameras: this.console.cameras() } : snapshot)
+        this.interface?.classList.toggle("wj-regie-empty", !this.console && !snapshot.cameras.length)
+        this.decor.show(this.network.decor(), this.network.decorKey())
     }
 
     /** A click on a camera's case selects it, a second one hides or shows its frame; not while a tool is held. */
@@ -195,7 +298,7 @@ export class DirectionSystem {
                 if (director.editor.snapshot().mode !== null) return
                 director.pickCamera(metadata.cameraId)
             })
-            this.unsubscribe.push(() => controller.trigger.onDown.remove(observer))
+            this.consoleUnsubscribe.push(() => controller.trigger.onDown.remove(observer))
         }
     }
 
@@ -226,7 +329,15 @@ export class DirectionSystem {
         })
         element.addEventListener("pointerdown", () => this.directorConsole(), { capture: true })
         element.addEventListener("click", () => this.directorConsole(), { capture: true })
+        this.attachWithoutCameras(element)
         document.body.append(element)
+        const network = this.network
+        this.unsubscribe.push(attachDecorGallery(element, {
+            decor: () => network.decor(),
+            setDecor: decor => network.setDecor(decor),
+            subscribe: listener => network.subscribe(() => listener()),
+        }, import.meta.env.BASE_URL))
+        if (!this.network.snapshot().cameras.length) this.showWithoutCameras("Aucune caméra pour l’instant : « Ajouter une caméra » en pose une là où vous regardez.")
         // What opens on the right (effect gallery, camera preview, framing circle) opens beside the RÉGIE group
         const header = element.querySelector<HTMLElement>("header")
         if (header) {

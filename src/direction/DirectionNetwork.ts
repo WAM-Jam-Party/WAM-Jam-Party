@@ -7,6 +7,10 @@ import {
 import type { DirectionSnapshot } from './domain/directionState.ts';
 import type { TransitionPlan } from './regie/src/domain/direction/transitionPlan.ts';
 import type { FeedQuality } from './regie/src/domain/rendering/feedQuality.ts';
+import { validateStageAsset } from './regie/packages/stage-kit/src/stageAsset.ts';
+import type { StageAsset } from './regie/packages/stage-kit/src/stageAsset.ts';
+import { prepareConcertSource } from './regie/src/domain/concert/concertSource.ts';
+import { MAX_ASSET_BYTES } from './regie/packages/stage-kit/src/domain/decors/textureDefinition.ts';
 
 /**
  * A passage put on air by the director: the plan of the VirtualCam director, as it captured it (sources,
@@ -42,6 +46,7 @@ function readPassage(value: unknown): Passage | null {
  *   computed locally, so nothing has to be written for the screens to work.
  * - `direction.cameras` and `direction.screens`: one entry per id, a plain JSON definition.
  * - `direction.routing`: screen id to camera id, or null for black.
+ * - `direction` also holds the decor of the stage (`decor`), the text of a `wam-stage` document.
  *
  * Only the director may change it. Like every rule of a peer to peer session, this is enforced by each client,
  * not by a server; what is read from the document is validated, so a bad entry is ignored rather than shown.
@@ -53,6 +58,14 @@ const ROUTING = 'direction.routing';
 /** Live keys of the `direction` map, never saved with the session. */
 const PASSAGE = 'passage';
 const QUALITY = 'quality';
+/** The set of the concert, as the director's decor workshop exports it (a `wam-stage` document), saved with the session. */
+const DECOR = 'decor';
+
+/** The decor written in the document, or null when there is none or it cannot be used: peers are not trusted. */
+export function readDecor(value: unknown): StageAsset | null {
+  if (typeof value !== 'string' || value.length > MAX_ASSET_BYTES) return null;
+  try { return prepareConcertSource(validateStageAsset(JSON.parse(value))); } catch { return null; }
+}
 
 interface DirectionMaps {
   state: Y.Map<unknown>;
@@ -79,8 +92,9 @@ function readMaps(maps: DirectionMaps): DirectionSnapshot {
     .map(([key, value]) => { const screen = readScreen(value); return screen && String(screen.id) === key ? screen : null; })
     .filter((screen): screen is NonNullable<typeof screen> => screen !== null)
     .sort((a, b) => a.id - b.id);
-  // A seeded document stripped of every camera or screen is not something the director can do: fall back
-  if (!cameras.length || !screens.length) return defaultDirection();
+  // A seeded document stripped of every screen is not something the director can do: fall back. Having no
+  // camera is: a session starts without any, and the director may remove them all
+  if (!screens.length) return defaultDirection();
   return { cameras, screens, routing: readRouting(maps.routing.toJSON(), screens, cameras) };
 }
 
@@ -99,10 +113,15 @@ function writeMaps(maps: DirectionMaps, snapshot: DirectionSnapshot): void {
   if (!isSeeded(maps)) maps.state.set('seeded', true);
 }
 
+/** The set up saved with a session: the cameras, screens and routing, and the decor, as its document text. */
+export type SavedDirection = DirectionSnapshot & { decor?: string };
+
 /** The set up to save with the session, or null while nobody has directed. */
-export function savedDirection(doc: Y.Doc): DirectionSnapshot | null {
+export function savedDirection(doc: Y.Doc): SavedDirection | null {
   const maps = mapsOf(doc);
-  return isSeeded(maps) ? readMaps(maps) : null;
+  if (!isSeeded(maps)) return null;
+  const decor = maps.state.get(DECOR);
+  return { ...readMaps(maps), ...(readDecor(decor) ? { decor: decor as string } : {}) };
 }
 
 /**
@@ -113,7 +132,12 @@ export function savedDirection(doc: Y.Doc): DirectionSnapshot | null {
 export function restoreDirection(doc: Y.Doc, saved: unknown): boolean {
   const snapshot = readDirection(saved);
   if (!snapshot) return false;
-  doc.transact(() => writeMaps(mapsOf(doc), snapshot));
+  const decor = (saved as { decor?: unknown }).decor;
+  doc.transact(() => {
+    const maps = mapsOf(doc);
+    writeMaps(maps, snapshot);
+    if (readDecor(decor)) maps.state.set(DECOR, decor);
+  });
   return true;
 }
 
@@ -128,6 +152,9 @@ export class DirectionNetwork {
   private readonly maps: DirectionMaps;
   /** Whether this participant directs, and so may change the set up. */
   readonly canDirect: boolean;
+  /** The decor last read, kept while its text does not change: reading it means validating a whole document. */
+  private decorText: unknown = undefined;
+  private decorRead: StageAsset | null = null;
 
   constructor(doc: Y.Doc, canDirect: boolean) {
     this.doc = doc;
@@ -189,7 +216,7 @@ export class DirectionNetwork {
   setCameras(cameras: readonly CameraDefinition[]): void {
     this.change('change the cameras', (snapshot) => {
       const read = cameras.map(readCamera);
-      if (!read.length || read.some((camera) => camera === null)) throw new Error('Caméras invalides.');
+      if (read.some((camera) => camera === null)) throw new Error('Caméras invalides.');
       const valid = (read as CameraDefinition[]).sort((a, b) => a.id - b.id);
       return { cameras: valid, screens: snapshot.screens, routing: readRouting(snapshot.routing, snapshot.screens, valid) };
     });
@@ -222,6 +249,31 @@ export class DirectionNetwork {
     this.doc.transact(() => {
       if (state === 'done') writeMaps(this.maps, withRouting(this.snapshot(), passage.plan.after));
       this.maps.state.set(PASSAGE, JSON.stringify({ ...passage, state } satisfies Passage));
+    });
+  }
+
+  /** The set of the concert, the same for everyone; null while the director has chosen none. */
+  decor(): StageAsset | null {
+    const text = this.maps.state.get(DECOR);
+    if (text !== this.decorText) { this.decorText = text; this.decorRead = readDecor(text); }
+    return this.decorRead;
+  }
+
+  /** The text of the decor, to tell one decor from another without comparing documents. */
+  decorKey(): string {
+    const text = this.maps.state.get(DECOR);
+    return typeof text === 'string' && this.decor() ? text : '';
+  }
+
+  /** Puts `decor` on the stage for everyone, or takes the decor away (null). Saved with the session. */
+  setDecor(decor: StageAsset | null): void {
+    if (!this.canDirect) throw new Error('Only the director may change the decor.');
+    const text = decor ? JSON.stringify(validateStageAsset(decor)) : null;
+    if (text && text.length > MAX_ASSET_BYTES) throw new Error('Décor trop volumineux.');
+    this.doc.transact(() => {
+      // The decor is part of the set up: it makes the set up one to save, as any change of the director does
+      writeMaps(this.maps, this.snapshot());
+      if (text) this.maps.state.set(DECOR, text); else this.maps.state.delete(DECOR);
     });
   }
 

@@ -7,6 +7,8 @@ import { RoutingDirector } from "../regie/src/application/commands/routingDirect
 import { CameraEditor } from "../regie/src/application/commands/cameraEditor.ts";
 import type { EditingNavigation } from "../regie/src/application/commands/cameraEditor.ts";
 import { CameraCatalog } from "../regie/src/application/commands/cameraCatalog.ts";
+import type { CatalogResult } from "../regie/src/application/commands/cameraCatalog.ts";
+import type { SceneMenuCameras } from "./attachSceneContextMenu.ts";
 import { DirectorPanel } from "../regie/src/application/commands/directorPanel.ts";
 import type { DirectorPanelView } from "../regie/src/application/commands/directorPanel.ts";
 import type { PreparedRouting, RoutingRenderPort } from "../regie/src/application/ports/routing.ts";
@@ -56,6 +58,11 @@ export interface DirectorConsoleHost {
     readonly window: Window
     /** Address of the local receiver service (`npm run receiver`); the director's default when absent. */
     readonly receiverService?: string
+    /**
+     * The director removes the last camera: the session goes back to having none, and the console, which works on
+     * one camera at least, gives way until a camera is added again.
+     */
+    readonly lastCameraRemoved: (id: CameraId) => void
 }
 
 /**
@@ -73,13 +80,16 @@ export interface DirectorConsoleHost {
  * director's computer: the projection shows the session to the public through another window, screen or device,
  * and a movement played on a camera reaches the session as the camera moves.
  *
- * It is built when the director opens the console, so it starts from the set up the session already has.
+ * It is built when the director opens the console, so it starts from the set up the session already has, and
+ * only while the session has a camera: the director's commands always work on one.
  */
 export class DirectorConsole {
     readonly registry: CameraRegistry
     readonly director: RoutingDirector
     readonly editor: CameraEditor
     readonly catalog: CameraCatalog
+    /** The catalog, where the last camera can be removed too: what the buttons and the scene menu use. */
+    readonly cameraMenu: SceneMenuCameras
     readonly panel: DirectorPanel
     readonly recorder: CameraRecorder
     readonly generalView: GeneralView
@@ -152,19 +162,16 @@ export class DirectorConsole {
         this.catalog = new CameraCatalog({
             cameras: this.registry,
             screensShowing: id => Object.entries(this.director.snapshot().routes).filter(([, source]) => source === id).map(([screen]) => Number(screen)).sort(),
-            busy: id => {
-                if (this.director.snapshot().pending !== null) return "Diffusion en préparation."
-                const shown = this.projection.snapshot()
-                if (shown.source.kind === "camera" && shown.source.id === id && projectionActive(shown.session)) return `C${id} est projetée.`
-                if (this.director.isCameraLocked(id)) return `C${id} est en passage.`
-                if (this.recorder.isPlaying(id)) return `C${id} joue un mouvement.`
-                const take = this.recorder.snapshot()
-                if (take.recording === id || take.prompt === id) return `C${id} est en enregistrement.`
-                if (this.editor.snapshot().dragging && this.registry.snapshot().selectedId === id) return `C${id} est en déplacement.`
-                return null
-            },
+            busy: id => this.busy(id),
             onRemoved: id => this.panel.forgetCamera(id),
         })
+        const catalog = this.catalog
+        this.cameraMenu = {
+            additionRefusal: () => catalog.additionRefusal(),
+            removalRefusal: id => this.isLast(id) ? this.lastRemovalRefusal(id) : catalog.removalRefusal(id),
+            add: position => catalog.add(position),
+            remove: id => this.removeCamera(id),
+        }
         this.panel = new DirectorPanel(this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, this.projection, this.outputs, this.receiver?.destination, false)
 
         // The cameras of the registry go to the session; the selection and its aids are drawn, shown from the start
@@ -197,27 +204,56 @@ export class DirectorConsole {
     addCameraAhead(): void {
         const observer = this.host.observer()
         if (!observer) return
-        const ray = observer.getForwardRay(1000)
-        const hit = this.host.scene.pickWithRay(ray, mesh => mesh.isPickable && mesh.isVisible && mesh.isEnabled() && mesh.metadata?.category !== "camera-helper" && mesh.metadata?.category !== "video-surface")
-        const toStage = this.view.stage.computeWorldMatrix(true).clone().invert()
-        const local = (point: B.Vector3) => B.Vector3.TransformCoordinates(point, toStage).asArray() as unknown as Position3
-        const localDirection = (vector: B.Vector3) => B.Vector3.TransformNormal(vector, toStage).asArray() as unknown as Position3
-        const normal = hit?.hit ? hit.getNormal(true, true) : null
-        const position = placementPosition(
-            { origin: local(ray.origin), direction: localDirection(ray.direction) },
-            hit?.hit && hit.pickedPoint && normal ? { point: local(hit.pickedPoint), normal: localDirection(normal) } : null,
-        )
-        const result = this.catalog.add(position)
+        const result = this.catalog.add(positionAhead(this.host.scene, this.view, observer))
         if ("reason" in result) this.panel.announce(result.reason, true)
         else this.panel.announce(`C${result.id} ajoutée : la cadrer avec DÉPLACER, ORIENTER, FOV ou VISER LA SCÈNE.`, false)
     }
 
-    /** Removes the selected camera, with the refusals of the VirtualCam director (on air, in use, the last one). */
+    /** Removes the selected camera, with the refusals of the VirtualCam director (on air, in use). */
     removeSelectedCamera(): void {
         const id = this.registry.snapshot().selectedId
-        const result = this.catalog.remove(id)
+        const result = this.removeCamera(id)
         if ("reason" in result) this.panel.announce(result.reason, true)
-        else this.panel.announce(`C${id} supprimée.`, false)
+        else if (!this.disposed) this.panel.announce(`C${id} supprimée.`, false)
+    }
+
+    /**
+     * Removes a camera as the VirtualCam director does, except that the last one can go as well (WAM: a session
+     * starts without cameras): the console then gives way to the session without cameras.
+     */
+    removeCamera(id: CameraId): CatalogResult {
+        if (!this.isLast(id)) return this.catalog.remove(id)
+        const refusal = this.lastRemovalRefusal(id)
+        if (refusal) return { ok: false, reason: refusal }
+        this.host.lastCameraRemoved(id)
+        return { ok: true, id }
+    }
+
+    private isLast(id: number): boolean {
+        const cameras = this.registry.snapshot().cameras
+        return cameras.length === 1 && cameras[0].id === id
+    }
+
+    /**
+     * The refusals of the catalog for the last camera, but on air: no other camera can take its screens, which go
+     * black with it. And the projection, which needs the console.
+     */
+    private lastRemovalRefusal(id: CameraId): string | null {
+        if (projectionActive(this.projection.snapshot().session)) return "Arrêter la projection avant de supprimer la dernière caméra."
+        return this.busy(id)
+    }
+
+    /** Why camera `id` cannot leave now, or null. */
+    private busy(id: CameraId): string | null {
+        if (this.director.snapshot().pending !== null) return "Diffusion en préparation."
+        const shown = this.projection.snapshot()
+        if (shown.source.kind === "camera" && shown.source.id === id && projectionActive(shown.session)) return `C${id} est projetée.`
+        if (this.director.isCameraLocked(id)) return `C${id} est en passage.`
+        if (this.recorder.isPlaying(id)) return `C${id} joue un mouvement.`
+        const take = this.recorder.snapshot()
+        if (take.recording === id || take.prompt === id) return `C${id} est en enregistrement.`
+        if (this.editor.snapshot().dragging && this.registry.snapshot().selectedId === id) return `C${id} est en déplacement.`
+        return null
     }
 
     /**
@@ -236,9 +272,10 @@ export class DirectorConsole {
         if (this.registry.has(id)) this.registry.pick(id)
     }
 
-    dispose(): void {
+    /** `publish` false: the session's cameras are not the console's any more (the last one was removed). */
+    dispose(publish = true): void {
         if (this.disposed) return
-        this.publishCameras(true)
+        if (publish) this.publishCameras(true)
         this.disposed = true
         if (this.publishTimer) clearTimeout(this.publishTimer)
         this.unsubscribe.forEach(remove => remove())
@@ -320,6 +357,23 @@ export class DirectorConsole {
         try { this.network.setCameras(cameras) }
         catch (error) { this.panel.announce(error instanceof Error ? error.message : "Publication impossible.", true) }
     }
+}
+
+/**
+ * Where a camera added by the director goes, in the director's stage: a little in front of the first surface
+ * `observer` looks at, or 12 m ahead, as the right click of the VirtualCam director places it under the pointer.
+ */
+export function positionAhead(scene: B.Scene, view: DirectionView, observer: B.Camera): Position3 {
+    const ray = observer.getForwardRay(1000)
+    const hit = scene.pickWithRay(ray, mesh => mesh.isPickable && mesh.isVisible && mesh.isEnabled() && mesh.metadata?.category !== "camera-helper" && mesh.metadata?.category !== "video-surface")
+    const toStage = view.stage.computeWorldMatrix(true).clone().invert()
+    const local = (point: B.Vector3) => B.Vector3.TransformCoordinates(point, toStage).asArray() as unknown as Position3
+    const localDirection = (vector: B.Vector3) => B.Vector3.TransformNormal(vector, toStage).asArray() as unknown as Position3
+    const normal = hit?.hit ? hit.getNormal(true, true) : null
+    return placementPosition(
+        { origin: local(ray.origin), direction: localDirection(ray.direction) },
+        hit?.hit && hit.pickedPoint && normal ? { point: local(hit.pickedPoint), normal: localDirection(normal) } : null,
+    )
 }
 
 /** Same cameras, read as everyone reads them (a -0 is a 0). */

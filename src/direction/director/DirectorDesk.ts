@@ -105,7 +105,7 @@ export class DirectorDesk {
             if (!active) return
             const observer = regieView.observer
             regieControls.push(attachCameraControls(canvas, registry, observer, editor, (x, y) => host.isOverHandle(x, y)))
-            regieControls.push(attachSceneContextMenu(canvas, observer, view.stage, host.container, projection, outputs, console.catalog, (message, error) => panel.announce(message, error)))
+            regieControls.push(attachSceneContextMenu(canvas, observer, view.stage, host.container, projection, outputs, console.cameraMenu, (message, error) => panel.announce(message, error)))
         }
         followRegieView(regieView.active)
         this.detach.push(regieView.subscribe(followRegieView))

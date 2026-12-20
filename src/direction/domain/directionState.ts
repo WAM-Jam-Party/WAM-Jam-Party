@@ -1,7 +1,6 @@
 import { addedCamera } from '../regie/src/domain/cameras/cameraPlacement.ts';
 import { cloneCamera, maxCameraCount, validateCamera } from '../regie/src/domain/cameras/cameraDefinition.ts';
 import type { CameraDefinition, CameraId, CameraPose, Position3 } from '../regie/src/domain/cameras/cameraDefinition.ts';
-import { createCameraPresets } from '../regie/src/domain/cameras/cameraPresets.ts';
 import { screenLayout } from '../regie/packages/stage-kit/src/domain/concert/concertLayout.ts';
 import { validateScreens } from '../regie/packages/stage-kit/src/domain/screens/screenDefinition.ts';
 import type { ScreenDefinition } from '../regie/packages/stage-kit/src/domain/screens/screenDefinition.ts';
@@ -35,15 +34,13 @@ export function cloneDirection(snapshot: DirectionSnapshot): DirectionSnapshot {
 }
 
 /**
- * The set up of a session where nobody has directed yet: the nine cameras of the director and the three
- * screens of its concert. Screen n starts on camera n, so the screens show something
- * from the start.
+ * The set up of a session where nobody has directed yet: the three screens of the director's concert, black, and
+ * no camera. The director places the cameras where the set and the musicians call for them.
  */
 export function defaultDirection(): DirectionSnapshot {
-  const cameras = createCameraPresets();
   const screens = screenLayout.map(cloneScreen).sort(byId);
-  const routing: RoutingTable = Object.fromEntries(screens.map((screen, index) => [screen.id, cameras[index]?.id ?? null]));
-  return { cameras, screens, routing };
+  const routing: RoutingTable = Object.fromEntries(screens.map((screen) => [screen.id, null]));
+  return { cameras: [], screens, routing };
 }
 
 /** A camera received from another participant, or null when it is not a valid one: peers are not trusted. */
@@ -98,7 +95,7 @@ export function readDirection(value: unknown): DirectionSnapshot | null {
   if (!Array.isArray(data.cameras) || !Array.isArray(data.screens)) return null;
   const cameras = unique(data.cameras.map(readCamera)).sort(byId);
   const screens = unique(data.screens.map(readScreen)).sort(byId);
-  if (!cameras.length || !screens.length) return null;
+  if (!screens.length) return null;
   const routing = readRouting((data.routing && typeof data.routing === 'object' ? data.routing : {}) as Record<string, unknown>, screens, cameras);
   return { cameras, screens, routing };
 }
@@ -161,10 +158,9 @@ export function addCamera(snapshot: DirectionSnapshot, position: Position3): { s
   return { snapshot: next, camera: cloneCamera(camera) };
 }
 
-/** Removes a camera, as long as one remains; the screens that showed it go black. */
+/** Removes a camera, the last one included; the screens that showed it go black. */
 export function removeCamera(snapshot: DirectionSnapshot, id: CameraId): DirectionSnapshot {
   assertCamera(snapshot, id);
-  if (snapshot.cameras.length === 1) throw new Error('Garder au moins une caméra.');
   const next = cloneDirection(snapshot);
   next.cameras = next.cameras.filter((camera) => camera.id !== id);
   for (const screen of Object.keys(next.routing)) if (next.routing[Number(screen)] === id) next.routing[Number(screen)] = null;

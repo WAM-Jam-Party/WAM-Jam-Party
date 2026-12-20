@@ -181,6 +181,31 @@ export class DirectionView {
         this.refreshSelection()
     }
 
+    /**
+     * The picture of screen `id` as the routing draws it now (a transition may put its own material there), for a
+     * screen of the decor that shows the same output; null when there is no such screen.
+     */
+    screenMaterial(id: number): B.Material | null {
+        return this.screens.get(id)?.surface.material ?? null
+    }
+
+    /**
+     * The screens whose picture a screen of the decor shows instead (DirectionDecor): they leave the world, their
+     * picture stays drawn for the decor. The others are back.
+     */
+    setScreensReplaced(ids: readonly number[]): void {
+        this.replaced = new Set(ids)
+        for (const [id, screen] of this.screens) this.placeScreen(id, screen)
+    }
+
+    private replaced = new Set<number>()
+
+    private placeScreen(id: number, screen: ScreenSurface): void {
+        const shown = !this.replaced.has(id)
+        screen.frame.setEnabled(shown)
+        screen.surface.setEnabled(shown)
+    }
+
     /** The screens, as the routing of the VirtualCam director drives them: their surface and its material. */
     surfaces(): ScreenSurface[] {
         return [...this.screens.values()].sort((a, b) => a.definition.id - b.definition.id)
@@ -291,6 +316,7 @@ export class DirectionView {
         surface = this.createScreen(definition)
         surface.shown = key
         this.screens.set(definition.id, surface)
+        this.placeScreen(definition.id, surface)
     }
 
     private createScreen(definition: ScreenDefinition): ScreenSurface {

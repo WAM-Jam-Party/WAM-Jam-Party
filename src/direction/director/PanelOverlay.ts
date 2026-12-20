@@ -288,6 +288,21 @@ body #wj-regie > header.is-dragging, body #wj-regie .help-text.is-dragging { cur
 body #wj-regie .transition-gallery { inset: 56px calc(24px + var(--wj-regie-header, 300px)) auto auto; }
 body #wj-regie .camera-preview:not(.is-placed) { top: 56px; right: calc(24px + var(--wj-regie-header, 300px)); }
 body #wj-regie .projection-framing:not(.is-placed) { top: auto; bottom: 24px; right: 24px; }
+/* No camera yet: what needs one is dimmed, « Ajouter une caméra » stands out */
+body #wj-regie.wj-regie-empty #director-panel-open, body #wj-regie.wj-regie-empty #camera-preview-open, body #wj-regie.wj-regie-empty #camera-remove { opacity: .45; }
+body #wj-regie.wj-regie-empty #camera-add { border-color: #f2b64c; }
+/* DÉCOR: the workshop's decors as cards, under the RÉGIE group's left */
+body #wj-regie .decor-gallery { width: min(520px, calc(100vw - 32px)); max-height: 70dvh; }
+body #wj-regie .wj-decor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+body #wj-regie .wj-decor-card { display: grid; gap: 3px; padding: 6px; text-align: left; border: 1px solid #344759; border-radius: 8px; background: #16222e; color: #e4edf5; cursor: pointer; }
+body #wj-regie .wj-decor-card:hover, body #wj-regie .wj-decor-card:focus-visible { border-color: #f2b64c; }
+body #wj-regie .wj-decor-card img, body #wj-regie .wj-decor-picture { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: linear-gradient(135deg, #24384a, #101823); }
+body #wj-regie .wj-decor-card strong { font-size: 12px; }
+body #wj-regie .wj-decor-card small { color: #8ea8bd; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+body #wj-regie .decor-gallery[aria-busy="true"] .wj-decor-card { opacity: .6; pointer-events: none; }
+body #wj-regie .wj-decor-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+body #wj-regie .wj-decor-actions .player-open { margin-top: 0; }
+body #wj-regie .wj-decor-actions input[type=file] { display: none; }
 /* The help opens in the middle, clear of WAM's key guide (left) and of the RÉGIE group (right) */
 body #wj-regie .help-text { top: 56px; left: max(12px, calc(50% - 210px)); max-height: calc(100vh - 200px); overflow-y: auto; }
 .wj-director-thumb { position: absolute; top: 15%; width: 6px; height: 70%; margin-left: -3px; border-radius: 3px; }

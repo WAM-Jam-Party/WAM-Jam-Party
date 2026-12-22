@@ -5,7 +5,7 @@ import { ROUTES, buildHash } from "../router/routes.ts";
 import { SceneManager } from "../app/SceneManager.ts";
 import { XRPlatform } from "../app/platform/XRPlatform.ts";
 import { SpectatorCinema } from "./SpectatorCinema.ts";
-import { projectionOf } from "./projectionBroadcast.ts";
+import { directorPresent, projectionOf } from "./projectionBroadcast.ts";
 import type { ProjectedPose, ProjectionAwareness } from "./projectionBroadcast.ts";
 
 /** Name under which the spectator's view holds WAM's desktop controls, pointers and movements. */
@@ -30,6 +30,8 @@ body.wj-spectator > *:not(#renderCanvas):not(#wj-spectator) { display: none !imp
 @keyframes wj-spectator-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 #wj-spectator h1 { margin: 0 0 .6rem; font-size: 1.6rem; font-weight: 600; letter-spacing: .02em; }
 #wj-spectator p { margin: 0; color: #9fb2bf; line-height: 1.5; }
+#wj-spectator .wj-spectator-status { margin-top: 1.2rem; font-size: .85rem; color: #7f939f; }
+#wj-spectator .wj-spectator-status[data-director="present"] { color: #c9b27f; }
 #wj-spectator .wj-spectator-actions { position: absolute; right: 1rem; bottom: 1rem; display: flex; gap: .6rem; }
 #wj-spectator .wj-spectator-actions button { pointer-events: auto; cursor: pointer;
   padding: .45rem .9rem; border-radius: 6px; border: 1px solid #3c5563; background: rgba(11, 16, 20, .55); color: #c9d6de; font: inherit; font-size: .85rem; }
@@ -90,6 +92,7 @@ export class SpectatorView {
                 <div class="wj-spectator-dot" aria-hidden="true"></div>
                 <h1>En attente de la projection</h1>
                 <p>Vous êtes spectateur. Le spectacle apparaîtra ici dès que le réalisateur lancera la projection.</p>
+                <p class="wj-spectator-status" data-director="absent"></p>
             </div>
             <div class="wj-spectator-actions">
                 <button class="wj-spectator-vr" type="button" hidden>Entrer en VR</button>
@@ -159,11 +162,23 @@ export class SpectatorView {
     }
 
     private follow(): void {
+        this.showStatus()
         const pose = projectionOf(this.awareness)
         const wasLive = this.target !== null
         this.target = pose
         if (pose && (!wasLive || this.isCut(pose))) this.place(pose)
         if (!!pose !== wasLive) this.refresh()
+    }
+
+    /** Says on the waiting card whether a director is there at all, so that a spectator knows what is awaited. */
+    private showStatus(): void {
+        const status = this.element.querySelector<HTMLElement>(".wj-spectator-status")
+        if (!status) return
+        const present = directorPresent(this.awareness)
+        status.dataset.director = present ? "present" : "absent"
+        status.textContent = present
+            ? "Le réalisateur est connecté. La projection n’est pas encore lancée."
+            : "Aucun réalisateur n’est connecté à la session pour l’instant."
     }
 
     /**

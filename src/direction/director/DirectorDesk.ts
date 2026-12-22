@@ -8,6 +8,7 @@ import { attachMovementList } from "../regie/src/infrastructure/browser/movement
 import { attachProjectionButtons } from "../regie/src/infrastructure/browser/projection/attachProjectionButtons.ts";
 import { attachProjectionRecorder } from "../regie/src/infrastructure/browser/projection/attachProjectionRecorder.ts";
 import { attachFramingSliders } from "../regie/src/infrastructure/browser/projection/attachFramingSliders.ts";
+import { projectedFraming } from "./projectedFraming.ts";
 import { attachReceiverPairing } from "../regie/src/infrastructure/browser/projection/attachReceiverPairing.ts";
 import { createProjectionRecorder } from "../regie/src/infrastructure/browser/projection/createProjectionRecorder.ts";
 import { attachHelpDismiss } from "../regie/src/infrastructure/browser/attachHelpDismiss.ts";
@@ -118,7 +119,9 @@ export class DirectorDesk {
         const projectionRecorder = createProjectionRecorder({ document, view: generalView, framesPerSecond: () => projection.snapshot().profile.framesPerSecond })
         this.detach.push(attachProjectionRecorder(document, projectionRecorder, projection, storage))
         this.detach.push(() => projectionRecorder.dispose())
-        this.detach.push(attachFramingSliders(document, projection, storage))
+        // WAM: the circle also frames a projected camera, by moving that camera around the stage
+        const framingRefusal = (id: CameraId) => director.isCameraLocked(id) ? `C${id} est en passage.` : recorder.isPlaying(id) ? `C${id} joue un mouvement.` : null
+        this.detach.push(attachFramingSliders(document, projectedFraming(projection, registry, framingRefusal, (message, error) => panel.announce(message, error)), storage))
         if (receiver) this.detach.push(attachReceiverPairing(document, receiver.destination))
 
         // Stills of the cameras for the effect gallery and the recorded movements

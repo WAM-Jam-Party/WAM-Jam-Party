@@ -61,6 +61,12 @@ export function projectionOf(awareness: ProjectionAwareness): ProjectedPose | nu
     return null
 }
 
+/** Whether a director of the session is connected, projecting or not: what the waiting screen tells the spectator. */
+export function directorPresent(awareness: ProjectionAwareness): boolean {
+    for (const [client, state] of awareness.getStates()) if (client !== awareness.clientID && state?.director === true) return true
+    return false
+}
+
 function poseOf(camera: B.FreeCamera): ProjectedPose {
     const round = (value: number) => Math.round(value * 10_000) / 10_000
     const p = camera.position, q = camera.rotationQuaternion!

@@ -61,10 +61,19 @@ export function projectionOf(awareness: ProjectionAwareness): ProjectedPose | nu
     return null
 }
 
-/** Whether a director of the session is connected, projecting or not: what the waiting screen tells the spectator. */
-export function directorPresent(awareness: ProjectionAwareness): boolean {
-    for (const [client, state] of awareness.getStates()) if (client !== awareness.clientID && state?.director === true) return true
-    return false
+/**
+ * Who the spectator sees in the session, projecting or not: whether a director is connected, and how many other
+ * participants there are. What the waiting screen tells the spectator, to tell a projection not launched yet from
+ * a connection that does not reach anyone.
+ */
+export function presence(awareness: ProjectionAwareness): { director: boolean, others: number } {
+    let director = false, others = 0
+    for (const [client, state] of awareness.getStates()) {
+        if (client === awareness.clientID) continue
+        others++
+        if (state?.director === true) director = true
+    }
+    return { director, others }
 }
 
 function poseOf(camera: B.FreeCamera): ProjectedPose {

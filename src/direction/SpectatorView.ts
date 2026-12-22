@@ -5,7 +5,7 @@ import { ROUTES, buildHash } from "../router/routes.ts";
 import { SceneManager } from "../app/SceneManager.ts";
 import { XRPlatform } from "../app/platform/XRPlatform.ts";
 import { SpectatorCinema } from "./SpectatorCinema.ts";
-import { directorPresent, projectionOf } from "./projectionBroadcast.ts";
+import { presence, projectionOf } from "./projectionBroadcast.ts";
 import type { ProjectedPose, ProjectionAwareness } from "./projectionBroadcast.ts";
 
 /** Name under which the spectator's view holds WAM's desktop controls, pointers and movements. */
@@ -174,11 +174,14 @@ export class SpectatorView {
     private showStatus(): void {
         const status = this.element.querySelector<HTMLElement>(".wj-spectator-status")
         if (!status) return
-        const present = directorPresent(this.awareness)
-        status.dataset.director = present ? "present" : "absent"
-        status.textContent = present
+        const { director, others } = presence(this.awareness)
+        status.dataset.director = director ? "present" : "absent"
+        status.dataset.others = String(others)
+        status.textContent = director
             ? "Le réalisateur est connecté. La projection n’est pas encore lancée."
-            : "Aucun réalisateur n’est connecté à la session pour l’instant."
+            : others > 0
+                ? `Aucun réalisateur parmi les ${others} autre${others > 1 ? "s" : ""} participant${others > 1 ? "s" : ""} visible${others > 1 ? "s" : ""}.`
+                : "Personne d’autre n’est visible dans la session. Si le réalisateur est déjà là, la connexion entre vos appareils ne passe pas."
     }
 
     /**

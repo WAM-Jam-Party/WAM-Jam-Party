@@ -14,10 +14,10 @@ export const regieMarkup = `
             <button id="transition-gallery-open" class="gallery-open" type="button" aria-controls="transition-gallery" aria-expanded="false" hidden><span class="gallery-open-icon" aria-hidden="true"></span><span>Effets de transition</span><span class="gallery-open-current" data-gallery="current">Aucun</span></button>
             <button id="director-panel-open" class="panel-open" type="button" aria-controls="renderCanvas" aria-expanded="false"><span class="panel-open-icon" aria-hidden="true"></span><span>Pupitre de régie</span></button>
             <button id="camera-preview-open" class="panel-open preview-open" type="button" aria-controls="camera-preview" aria-expanded="false"><span class="preview-open-icon" aria-hidden="true"></span><span>Aperçu caméra</span></button>
-            <button id="regie-view" class="panel-open" type="button" aria-pressed="false" title="Regarder la scène depuis la régie, ou revenir à la vue du musicien"><span>Vue régie</span></button>
             <button id="camera-add" class="panel-open" type="button" title="Pose une caméra devant vous, comme le clic droit de la régie dans la scène"><span>Ajouter une caméra</span></button>
             <button id="camera-remove" class="panel-open" type="button" title="Supprime la caméra choisie au pupitre"><span>Supprimer la caméra</span></button>
             <button id="movement-gallery-open" class="gallery-open movements-open" type="button" aria-controls="movement-gallery" aria-expanded="false" hidden><span class="movements-open-icon" aria-hidden="true"></span><span>Mouvements enregistrés</span><span class="movements-count" data-movements="count">0</span></button>
+            <button id="regie-view" class="panel-open" type="button" aria-pressed="false" title="Regarder la scène depuis la régie, ou revenir à la vue du musicien"><span>Vue régie</span></button>
           </div>
         </div>
       </header>

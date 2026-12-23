@@ -23,6 +23,7 @@ npm i
 Both servers must run for the client to work: the client calls the API through the Vite proxy,
 so `npm run all` is the usual way to start.
 
+
 ### Documentation
 A contributor walkthrough of the codebase lives in [`docs/`](docs/README.md):
 how the app boots, what every class does, the four wire protocols

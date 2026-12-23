@@ -57,6 +57,7 @@ export class App {
     constructor() {
         _app = this
     }
+    
 
     private static instance?: App
 

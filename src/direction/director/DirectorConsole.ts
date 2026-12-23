@@ -11,6 +11,7 @@ import type { CatalogResult } from "../regie/src/application/commands/cameraCata
 import type { SceneMenuCameras } from "./attachSceneContextMenu.ts";
 import { DirectorPanel } from "../regie/src/application/commands/directorPanel.ts";
 import type { DirectorPanelView } from "../regie/src/application/commands/directorPanel.ts";
+import { ProjectedZoomPanel } from "./ProjectedZoomPanel.ts";
 import type { PreparedRouting, RoutingRenderPort } from "../regie/src/application/ports/routing.ts";
 import type { PreparedTransition, TransitionDriver } from "../regie/src/application/ports/transition.ts";
 import type { TransitionPlan } from "../regie/src/domain/direction/transitionPlan.ts";
@@ -172,7 +173,8 @@ export class DirectorConsole {
             add: position => catalog.add(position),
             remove: id => this.removeCamera(id),
         }
-        this.panel = new DirectorPanel(this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, this.projection, this.outputs, this.receiver?.destination, false)
+        // WAM: ZOOM also sets the FOV of a projected camera
+        this.panel = new ProjectedZoomPanel(id => this.director.isCameraLocked(id) ? `C${id} est en passage.` : this.recorder.isPlaying(id) ? `C${id} joue un mouvement.` : null, this.registry, this.director, this.editor, panelView, () => this.goHome(), undefined, undefined, this.projection, this.outputs, this.receiver?.destination, false)
 
         // The cameras of the registry go to the session; the selection and its aids are drawn, shown from the start
         const opening = this.registry.snapshot()

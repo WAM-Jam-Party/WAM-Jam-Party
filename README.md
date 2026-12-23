@@ -55,3 +55,92 @@ Si une fonctionnalité nécessaire n'est pas disponible dans le `Context`, elle 
 On évite les `System.getInstance()` au profit de l'injection de dépendances.
 
 Les dépendances sont fournies à l'objet lors de sa création plutôt que récupérées directement depuis des singletons. Cela réduit le couplage et facilite notamment les tests en permettant de remplacer facilement une dépendance par une autre implémentation.
+
+### Caméras virtuelles et réalisateur (branche `Hippolyte_VC_test`)
+Cette branche ajoute à WAM Jam Party un réalisateur, des caméras virtuelles, des décors et des spectateurs.
+Le détail de ce qu'elle fait est dans [`CAMERA_VR_HIPPOLYTE_WORK.md`](CAMERA_VR_HIPPOLYTE_WORK.md).
+
+#### Prérequis
+- Node.js 23.6 ou plus récent (testé avec Node 26) : le serveur utilise `node:sqlite`, et les tests et le
+  service récepteur lancent directement des fichiers TypeScript.
+- Git.
+
+#### Récupérer et installer
+```
+git clone --branch Hippolyte_VC_test git@github.com:WAM-Jam-Party/WAM-Jam-Party.git
+cd WAM-Jam-Party
+npm i
+npm --prefix server-config i
+```
+
+#### Construire
+```
+npm run build
+```
+Cette commande vérifie d'abord les types de la régie copiée (`tsconfig.regie.json`), puis ceux de WAM
+(`tsconfig.build.json`). Elle construit ensuite le client dans `dist/`. Sur une machine qui manque de mémoire,
+donner plus de place à Node :
+```
+# PowerShell
+$env:NODE_OPTIONS="--max-old-space-size=6144"; npm run build
+# bash
+NODE_OPTIONS=--max-old-space-size=6144 npm run build
+```
+
+#### Lancer les tests
+```
+npm test                          # partage, sauvegarde et règles de l'état du réalisateur (tests/direction)
+npm --prefix server-config test   # rôles et siège du réalisateur, côté serveur
+```
+
+#### Lancer l'application pour la tester
+Le serveur de signalisation public (`wamjamparty.i3s.univ-cotedazur.fr/rtc`) a un certificat expiré depuis le
+18 décembre 2026. Tant qu'il n'est pas renouvelé, il faut une signalisation locale, sinon les participants ne
+se trouvent pas entre eux. Il faut deux terminaux.
+
+Terminal 1, la signalisation :
+```
+# PowerShell
+$env:PORT=4444; node node_modules/y-webrtc/bin/server.js
+# bash
+PORT=4444 node node_modules/y-webrtc/bin/server.js
+```
+
+Terminal 2, le serveur et le client :
+```
+# PowerShell
+$env:VITE_SIGNALING_SERVER="ws://localhost:4444"; npm run all_local
+# bash
+VITE_SIGNALING_SERVER=ws://localhost:4444 npm run all_local
+```
+Puis ouvrir `https://localhost:5173` et accepter le certificat local. Cette signalisation ne marche que sur
+cette machine. Pour un casque ou un autre appareil, il faut que le serveur public soit réparé.
+
+#### Scénario de test
+Il faut trois comptes, chacun dans son propre navigateur ou sa propre fenêtre privée. Un même compte ouvert deux
+fois ne donne qu'un seul réalisateur.
+
+1. **Propriétaire.** Il crée un projet, puis une session en mode **Regulated**. Il clique sur **Director** sur
+   la session et se choisit lui-même, ou choisit un collaborateur.
+2. **Réalisateur.** Il entre dans la session : le groupe RÉGIE apparaît en haut à droite.
+   - Il choisit un décor avec **Décor**.
+   - Il ajoute au moins deux caméras avec **Ajouter une caméra** (C1 ne peut pas être projetée).
+   - Il les place, en vue régie si besoin (touche **R**).
+3. **Spectateur.** Un compte qui n'est pas invité entre dans la même session. Il voit l'écran d'attente, avec la
+   ligne « Le réalisateur est connecté ».
+4. **Diffuser.** Au pupitre, le réalisateur choisit une caméra et un écran cible, puis clique sur **DIFFUSER**.
+   L'écran géant ou l'écran du décor la montre, pour tous les participants.
+5. **Projeter.** Le réalisateur choisit la vue générale, ou C2 par un clic droit sur elle en vue régie. Il
+   lance ensuite la projection avec **Projeter** dans le panneau d'état, par exemple en **fenêtre locale**.
+   Le spectateur voit la session plein écran. Le cercle ORBITE / HAUTEUR et le curseur ZOOM (ou FOV) font
+   bouger son image.
+6. **Arrêter la projection.** Le spectateur revient à l'écran d'attente.
+7. **Musicien.** Un collaborateur invité, qui a accepté l'invitation avant d'entrer, a l'interface normale de
+   WAM, sans rien de la régie, et voit les écrans géants.
+
+#### Scripts ajoutés
+| Commande | Rôle |
+| --- | --- |
+| `npm test` | Tests de l'état partagé du réalisateur. |
+| `npm run receiver` | Construit la page récepteur et lance le service local de la sortie « appareil réseau » de la projection. |
+| `npm run scope-regie-style` | Régénère `src/direction/director/regie.scoped.css` à partir de la feuille de style de la régie. |

@@ -9,6 +9,7 @@ import { attachProjectionButtons } from "../regie/src/infrastructure/browser/pro
 import { attachProjectionRecorder } from "../regie/src/infrastructure/browser/projection/attachProjectionRecorder.ts";
 import { attachFramingSliders } from "../regie/src/infrastructure/browser/projection/attachFramingSliders.ts";
 import { projectedFraming } from "./projectedFraming.ts";
+import { attachPreviewDraft, createPreviewDraft } from "./previewDraft.ts";
 import { attachReceiverPairing } from "../regie/src/infrastructure/browser/projection/attachReceiverPairing.ts";
 import { createProjectionRecorder } from "../regie/src/infrastructure/browser/projection/createProjectionRecorder.ts";
 import { attachHelpDismiss } from "../regie/src/infrastructure/browser/attachHelpDismiss.ts";
@@ -134,10 +135,13 @@ export class DirectorDesk {
         }))
 
         // Camera preview: any camera, on air or not, through its own view
-        const cameraPreview = createCameraPreview(host.scene, () => host.scene.activeCamera!, id => view.captureCamera(id))
+        // WAM: the projected camera is framed there as a draft, applied to the projection with APPLIQUER
+        const draft = createPreviewDraft({ scene: host.scene, stage: view.stage, cameras: registry, editor, projection, captureCamera: id => view.captureCamera(id), refusal: framingRefusal, announce: (message, error) => panel.announce(message, error) })
+        this.detach.push(() => draft.dispose())
+        const cameraPreview = createCameraPreview(host.scene, () => host.scene.activeCamera!, id => draft.cameraOf(id))
         this.detach.push(() => cameraPreview.dispose())
         this.detach.push(attachCameraPreview(document, {
-            surface: cameraPreview, editor,
+            surface: cameraPreview, editor: draft.editor,
             state: () => {
                 const state = registry.snapshot(), shown = projection.snapshot(), editing = editor.snapshot()
                 const send = panel.model().buttons.find(button => button.id === "broadcast")
@@ -146,7 +150,7 @@ export class DirectorDesk {
                     broadcast: { enabled: !!send?.enabled, reason: send?.reason ?? "" }, locked: !!editing.locked, error: editing.error,
                 }
             },
-            subscribe: [listener => registry.subscribe(listener), listener => director.subscribe(listener), listener => projection.subscribe(listener), listener => editor.subscribe(listener)],
+            subscribe: [listener => draft.subscribe(listener), listener => registry.subscribe(listener), listener => director.subscribe(listener), listener => projection.subscribe(listener), listener => editor.subscribe(listener)],
             select: id => registry.select(id as CameraId),
             broadcast: () => panel.activate("broadcast"),
             // Same as « Projeter Cn » of the director's right-click menu: the source, then the projection if none is in progress
@@ -157,6 +161,8 @@ export class DirectorDesk {
             },
             storage,
         }))
+
+        this.detach.push(attachPreviewDraft(document, draft))
 
         this.render(panel.model())
     }

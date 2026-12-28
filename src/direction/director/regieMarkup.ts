@@ -50,6 +50,9 @@ export const regieMarkup = `
         <div class="camera-preview-actions">
           <button type="button" data-preview="broadcast">Diffuser</button>
           <button type="button" data-preview="project">Projeter</button>
+          <button type="button" data-preview-draft="apply" title="Envoyer ce cadrage à la caméra projetée, donc aux spectateurs" hidden>Appliquer</button>
+          <button type="button" data-preview-draft="discard" title="Oublier ce cadrage et revenir à celui de la projection" hidden>Annuler</button>
+          <p data-preview-draft="note" class="wj-preview-draft-note" hidden></p>
           <p data-preview="message" aria-live="polite"></p>
         </div>
       </section>
@@ -154,7 +157,7 @@ export const regieMarkup = `
         <p>Les caméras participantes sont verrouillées pendant le passage ; les autres restent éditables. La pause du concert n'arrête pas une transition. Masquer l'onglet la suspend, sans saut au retour. Échap conserve son rôle d'édition des caméras.</p>
         <p>MOUVEMENTS : appuyer sur DÉPLACER ou ORIENTER propose d’enregistrer la caméra choisie. L’enregistrement garde ses déplacements, rotations et FOV et se termine seul 1,5 s après la fin des gestes (aussi par Échap, un changement de caméra ou « Arrêter l’enregistrement » ; 120 s au plus ; les attentes sont raccourcies à 0,5 s). Il devient movement_1, movement_2… dans la galerie « Mouvements enregistrés » (bouton sous « Aperçu caméra », déplaçable par sa barre de titre), avec un aperçu animé de ce que la caméra a filmé. ▶ refait toujours le même mouvement : sur la caméra d’origine, depuis le point de départ enregistré ; sur une autre caméra, depuis sa propre position et dans sa direction ; « Diffuser » l’envoie d’abord sur les écrans cibles. La caméra reste à sa pose finale ; RÉINITIALISER la ramène. La liste est gardée dans ce navigateur.</p>
         <p>DÉPLACER : axes/plans monde. ORIENTER : anneaux locaux. Relâcher valide, Échap annule le geste ou quitte l’outil ; un second clic sur le bouton le désactive aussi. Le curseur FOV se glisse de 20° à 90°.</p>
-        <p>APERÇU CAMÉRA : voir une caméra avant de la diffuser ou de la projeter. Dans l’image : glisser = orbite, Maj = panoramique, Ctrl = travelling, molette = avancer/reculer, Échap = annuler.</p>
+        <p>APERÇU CAMÉRA : voir une caméra avant de la diffuser ou de la projeter. Dans l’image : glisser = orbite, Maj = panoramique, Ctrl = travelling, molette = avancer/reculer, Échap = annuler. Pour la caméra projetée, ce cadrage est un brouillon : la projection ne change pas, APPLIQUER l’envoie aux spectateurs, ANNULER l’oublie. Les autres caméras bougent directement, même à l’antenne.</p>
         <p>ZQSD / flèches : déplacement · Glisser : orbite · Molette / deux doigts : zoom · Clic droit : déplacer la vue.</p>
         <p>VUE RÉGIE (sous le titre) : regarder la scène depuis la régie, où la souris et le clavier travaillent les caméras ; QUITTER LA VUE RÉGIE rend la vue du musicien. PUPITRE DE RÉGIE et R y entrent aussi.</p>
         <p>R : retrouver la régie · H : afficher/masquer le frustum (ou cliquer une seconde fois sur la caméra). Une caméra peut traverser le décor. PAUSE fige le concert. Les caméras et les écrans restent utilisables.</p>

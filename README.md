@@ -135,6 +135,8 @@ fois ne donne qu'un seul réalisateur.
    lance ensuite la projection avec **Projeter** dans le panneau d'état, par exemple en **fenêtre locale**.
    Le spectateur voit la session plein écran. Le cercle ORBITE / HAUTEUR et le curseur ZOOM (ou FOV) font
    bouger son image.
+   Dans **Aperçu caméra**, un glisser dans l'image de la caméra projetée ne change pas la projection tant
+   qu'on n'a pas cliqué sur **Appliquer** ; **Annuler** l'oublie.
 6. **Arrêter la projection.** Le spectateur revient à l'écran d'attente.
 7. **Musicien.** Un collaborateur invité, qui a accepté l'invitation avant d'entrer, a l'interface normale de
    WAM, sans rien de la régie, et voit les écrans géants.

@@ -96,7 +96,18 @@ Règles ajoutées :
 - Il peut y avoir jusqu'à 18 caméras, nommées C1, C2…
 - **Seul le réalisateur voit les caméras** dans le monde : leur modèle, leur numéro et leurs poignées de
   déplacement. Les musiciens et les spectateurs ne les voient pas.
-- **Aperçu caméra** montre l'image de n'importe quelle caméra, qu'elle soit à l'antenne ou non.
+- **Aperçu caméra** montre l'image de n'importe quelle caméra, qu'elle soit à l'antenne ou non. On cadre la
+  caméra en glissant dans l'image : orbite, Maj pour un panoramique, Ctrl pour un travelling, molette pour
+  avancer ou reculer.
+- **Ajout WAM : brouillon pour la caméra projetée** (`director/previewDraft.ts`). Dans la régie d'origine, glisser
+  dans l'aperçu déplace la vraie caméra : si elle est projetée, les spectateurs voient le mouvement en direct.
+  Dans WAM, pour la caméra **projetée** seulement :
+  - le cadrage fait dans l'aperçu est un **brouillon** : l'aperçu le montre, mais la projection ne change pas ;
+  - **Appliquer** envoie le brouillon à la caméra, donc aux spectateurs ;
+  - **Annuler** l'oublie et l'aperçu revient au cadrage projeté ;
+  - si la caméra cesse d'être projetée avant qu'on applique, le brouillon lui est appliqué.
+
+  Les autres caméras, même à l'antenne sur un écran, bougent directement, comme dans la régie d'origine.
 - **Mouvements enregistrés** : le réalisateur enregistre un mouvement de caméra et le rejoue.
 
 ### 4.3 La vue régie
@@ -207,7 +218,7 @@ disparaît tout seul quand le réalisateur part.
 | `src/direction/DirectionSystem.ts` | Le point d'entrée : crée la régie pour le réalisateur, la vue spectateur pour les spectateurs, et rien de plus pour les musiciens. |
 | `src/direction/DirectionView.ts`, `DirectionScreens.ts`, `DirectionFollower.ts` | La scène du concert dans le monde de WAM, les 3 écrans géants, et le suivi du routage chez chaque participant. |
 | `src/direction/DirectionNetwork.ts`, `domain/directionState.ts` | L'état partagé (caméras, routage, décor) et ses règles. |
-| `src/direction/director/` | La régie du réalisateur côté WAM : console, pupitre, vue régie, menu du clic droit, aperçu, poignées des caméras, mise en page et styles, et les ajouts WAM du cercle et du zoom. |
+| `src/direction/director/` | La régie du réalisateur côté WAM : console, pupitre, vue régie, menu du clic droit, aperçu, poignées des caméras, mise en page et styles, et les ajouts WAM : le cercle, le zoom et le brouillon de l'aperçu. |
 | `src/direction/decor/` | La galerie de décors, et le rendu du décor (copie WAM de `renderStageAsset`, changée là où c'est marqué `// WAM`). |
 | `src/direction/SpectatorView.ts`, `SpectatorCinema.ts`, `projectionBroadcast.ts` | La vue des spectateurs, le cinéma VR, et la diffusion du cadrage. |
 | `src/app/role/SessionRole.ts`, `server-config/roles.js`, `server-config/directorSeat.js` | Les rôles et le siège du réalisateur. |

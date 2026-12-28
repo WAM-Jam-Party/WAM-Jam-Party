@@ -289,6 +289,8 @@ body #wj-regie .transition-gallery { inset: 56px calc(24px + var(--wj-regie-head
 body #wj-regie .camera-preview:not(.is-placed) { top: 56px; right: calc(24px + var(--wj-regie-header, 300px)); }
 body #wj-regie .projection-framing:not(.is-placed) { top: auto; bottom: 24px; right: 24px; }
 /* No camera yet: what needs one is dimmed, « Ajouter une caméra » stands out */
+body #wj-regie .wj-preview-draft-note { flex-basis: 100%; margin: .35rem 0 0; color: #f2c879; font-size: .78rem; }
+body #wj-regie [data-preview-draft="apply"] { border-color: #dc9b33; color: #f2d3a1; }
 body #wj-regie.wj-regie-empty #director-panel-open, body #wj-regie.wj-regie-empty #camera-preview-open, body #wj-regie.wj-regie-empty #camera-remove { opacity: .45; }
 body #wj-regie.wj-regie-empty #camera-add { border-color: #f2b64c; }
 /* DÉCOR: the workshop's decors as cards, under the RÉGIE group's left */

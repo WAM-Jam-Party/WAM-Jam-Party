@@ -3,7 +3,7 @@ import { Button, Container, Control, Image, InputText, Rectangle, ScrollViewer, 
 import { Node3dManager } from "../app/node3d/Node3dManager"
 import { AbstractMenu } from "./AbstractMenu"
 import { Node3DFactory } from "../node3d/Node3D"
-import { Visualizer } from "@magenta/music"
+import { buildShopMenus, loadProgressively, ShopMenus } from "./shopCategories"
 
 export class ShopMenu extends AbstractMenu {
 
@@ -35,7 +35,11 @@ export class ShopMenu extends AbstractMenu {
         // Item List
         const items = new Container()
 
+        let shownKinds: string[] = []
         const setItems = async(kinds: string[]) => {
+            // Same list: keep it, with its scroll position, while other kinds are still loading.
+            if (kinds.join() === shownKinds.join()) return
+            shownKinds = kinds
             items.clearControls()
             const list = await this.createItemList(4, kinds)
             this.place(list, 0, 0, 100, 100)
@@ -124,54 +128,50 @@ export class ShopMenu extends AbstractMenu {
         if (clearBtn.textBlock) clearBtn.textBlock.fontSize = 22
 
 
-        // Sub menu
+        // Menu and submenu rows. They are drawn again when a kind finishes loading, so what is
+        // selected is kept here.
+        const menu = new Container()
         const submenu = new Container()
+        let menus: ShopMenus = {}
+        let selectedMenu = ""
+        let selectedSubmenu = ""
+        let drawnRows = ""
 
-        const setSubMenu = (selection: string, submenus: Record<string, string[]>) => {
-            const options = Object.entries(submenus)
-            if (options.length === 1) selection = options[0][0]
-
-            submenu.clearControls()
+        const drawRow = (row: Container, labels: string[], selection: string, select: (label: string) => void) => {
+            row.clearControls()
             const buttons = this.createButtons(
-                options.map(([label, kinds]) => ({
-                    label,
-                    selected: label === selection,
-                    action: () => {
-                        this.onNavigationSelected.notifyObservers({ level: "submenu", label })
-                        setSubMenu(label, submenus)
-                        categoryKinds = kinds
-                        if (search.text) search.text = ""   // leave search mode
-                        setItems(kinds)
-                    }
-                }))
+                labels.map(label => ({ label, selected: label === selection, action: () => select(label) }))
             )
-            if (options.length === 1) { categoryKinds = options[0][1]; setItems(options[0][1]) }
-            submenu.addControl(buttons)
+            row.addControl(buttons)
             buttons.horizontalAlignment = StackPanel.HORIZONTAL_ALIGNMENT_CENTER
             buttons.height = "100%"
         }
 
+        const drawMenus = () => {
+            const submenus = menus[selectedMenu] ?? {}
+            const submenuLabels = Object.keys(submenus)
+            if (!selectedSubmenu && submenuLabels.length === 1) selectedSubmenu = submenuLabels[0]
 
-        // Menu
-        const menu = new Container()
+            // Drawing replaces the buttons: only do it when they change, not to lose a click.
+            const rows = JSON.stringify([Object.keys(menus), submenuLabels, selectedMenu, selectedSubmenu])
+            if (rows !== drawnRows) {
+                drawnRows = rows
+                drawRow(menu, Object.keys(menus), selectedMenu, label => {
+                    this.onNavigationSelected.notifyObservers({ level: "menu", label })
+                    selectedMenu = label
+                    selectedSubmenu = ""
+                    drawMenus()
+                })
+                drawRow(submenu, submenuLabels, selectedSubmenu, label => {
+                    this.onNavigationSelected.notifyObservers({ level: "submenu", label })
+                    selectedSubmenu = label
+                    if (search.text) search.text = ""   // leave search mode
+                    drawMenus()
+                })
+            }
 
-        const setMenu = (selection: string, menus: Record<string, Record<string, string[]>>) => {
-            menu.clearControls()
-            const buttons = this.createButtons(
-                Object.entries(menus)
-                    .map(([label, submenus]) => ({
-                        label,
-                        selected: label === selection,
-                        action: () => {
-                            this.onNavigationSelected.notifyObservers({ level: "menu", label })
-                            setMenu(label, menus)
-                            setSubMenu("", submenus)
-                        }
-                    }))
-            )
-            menu.addControl(buttons)
-            buttons.horizontalAlignment = StackPanel.HORIZONTAL_ALIGNMENT_CENTER
-            buttons.height = "100%"
+            if (selectedSubmenu) categoryKinds = submenus[selectedSubmenu] ?? []
+            runSearch(search.text)
         }
 
 
@@ -222,102 +222,18 @@ export class ShopMenu extends AbstractMenu {
         kbRow.addControl(keyboard)
         this.place(keyboard, 1, 2, 98, 96)
 
-            // Init menu
-            ; (async () => {
-                const builder = Node3dManager.getInstance().builder
-                const kinds = this.allowedKinds
-                    ? builder.FACTORY_KINDS.filter(kind => this.allowedKinds!.has(kind))
-                    : builder.FACTORY_KINDS
-                
+        // Plugins come from many servers: show each one as soon as it answers, because waiting for
+        // all of them leaves the shop empty while a single server is down.
+        const builder = Node3dManager.getInstance().builder
+        const kinds = this.allowedKinds
+            ? builder.FACTORY_KINDS.filter(kind => this.allowedKinds!.has(kind))
+            : builder.FACTORY_KINDS
 
-                const entries = await (async()=>{
-                    const promises = kinds.map(kind => builder.getFactory(kind).then(it=>[kind,it] as [string,Node3DFactory<any,any>|null]))
-                    const factories = (await Promise.all(promises))
-                        .filter(([_,factory]) => factory != null) as [string,Node3DFactory<any,any>][]
-                    return factories
-                })();
-
-                allEntries = entries
-
-                const menus = {
-                    Video: {
-                        Generator: [],
-                        Effect: [],
-                        Other: [],
-                    },
-                    Audio: {
-                        Generator: [],
-                        Effect: [],
-                        Visualizer: [],
-                        Other: [],
-                    },
-                    MIDI: {
-                        Generator: [],
-                        Instrument: [],
-                        Other: [],
-                    },
-                    Automation: {
-                        Automation: [],
-                    },
-                    Other: {
-                        Other: [],
-                        Network: [],
-                    },
-                    Output: {
-                        Output: []
-                    },
-                }
-
-
-                for (const [kind,{tags}] of entries) {
-                                    console.log("::", kind, tags)
-
-                    const target = [] as string[][]
-
-                    if (tags.includes("consumer") && !tags.includes("visualizer")) target.push(menus.Output.Output)
-
-                    if (tags.includes("automation")) target.push(menus.Automation.Automation)
-
-                    if (tags.includes("instrument")) target.push(menus.MIDI.Instrument)
-
-                    if (tags.includes("midi")) {
-                        if (tags.includes("generator")) target.push(menus.MIDI.Generator)
-                        else if (tags.includes("instrument")) target.push(menus.MIDI.Instrument)
-                        else target.push(menus.MIDI.Other)
-                    }
-
-                    if (tags.includes("audio")) {
-                        if (tags.includes("generator")) target.push(menus.Audio.Generator)
-                        else if (tags.includes("visualizer")) target.push(menus.Audio.Visualizer)
-                        else if (tags.includes("effect")) target.push(menus.Audio.Effect)
-                        else target.push(menus.Audio.Other)
-                    }
-
-                    if (tags.includes("video")) {
-                        if (tags.includes("generator")) target.push(menus.Video.Generator)
-                        else if (tags.includes("effect")) target.push(menus.Video.Effect)
-                        else target.push(menus.Video.Other)
-                    }
-
-                    if (tags.includes("network")) target.push(menus.Other.Network)
-
-                    if (target.length === 0) target.push(menus.Other.Other)
-
-                    new Set(target).forEach(t => t.push(kind))
-                }
-
-                const visibleMenus = Object.fromEntries(
-                    Object.entries(menus)
-                        .map(([menuLabel, submenus]) => [
-                            menuLabel,
-                            Object.fromEntries(
-                                Object.entries(submenus).filter(([, menuKinds]) => menuKinds.length > 0)
-                            ),
-                        ])
-                        .filter(([, submenus]) => Object.keys(submenus).length > 0)
-                )
-                setMenu("", visibleMenus)
-            })()
+        loadProgressively(kinds, kind => builder.getFactory(kind), loaded => {
+            allEntries = loaded
+            menus = buildShopMenus(loaded.map(([kind, { tags }]) => ({ kind, tags })))
+            drawMenus()
+        })
     }
 
     private createButtons(buttons: { label: string, selected: boolean, action: () => void }[] = []) {

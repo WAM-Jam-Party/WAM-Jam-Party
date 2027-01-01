@@ -6,6 +6,9 @@ import { AbstractMesh } from "@babylonjs/core";
 import { WamDescriptor } from "@webaudiomodules/api";
 import { VideoWamRenderer } from "../../wamExtensions/video/VideoWamRenderer.ts";
 
+/** A plugin server that is down may never answer. */
+const DESCRIPTOR_TIMEOUT_MS = 5000
+
 class Wam3DGeneratorN3DGui implements Node3DGUI {
 
     root
@@ -185,7 +188,7 @@ export class Wam3DGeneratorN3DFactory implements Node3DFactory<Wam3DGeneratorN3D
         try {
             const { wam_url } = code
             const descriptor_url = wam_url.substring(0, wam_url.lastIndexOf("/")) + "/descriptor.json"
-            const descriptor = (await (await fetch(descriptor_url)).json()) as WamDescriptor
+            const descriptor = (await (await fetch(descriptor_url, { signal: AbortSignal.timeout(DESCRIPTOR_TIMEOUT_MS) })).json()) as WamDescriptor
             const tags = new Set<string>(descriptor.keywords.map(k => k.toLowerCase()))
 
             if (descriptor.hasAudioInput && descriptor.hasAudioOutput && !descriptor.hasMidiInput && !descriptor.hasMidiOutput) {
